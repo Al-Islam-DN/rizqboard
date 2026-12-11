@@ -1,0 +1,202 @@
+rules_version = '2';
+
+// RizqBoard Firestore security rules.
+// (Legacy Firebase project ID ummahworks-al-islam-md is unchanged.)
+// Accounts are instant: regular sign-in and Google sign-in need no
+// approval. Business listings (jobs, companies, directory, events) are
+// reviewed by approved Al-Islam MD employees/admins before going public.
+// Al-Islam MD's own listing (siteListings/al-islam-md) is admin-editable
+// and goes public immediately when the admin saves it.
+// Public sees APPROVED business listings only.
+// First admin: create an account, then in Firebase Console > Firestore
+// set users/{uid}.role = "admin" and users/{uid}.status = "approved".
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function uid() {
+      return request.auth.uid;
+    }
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(uid())).data;
+    }
+    function isStaff() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid()))
+        && myProfile().status == 'approved'
+        && myProfile().role in ['employee', 'admin'];
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid()))
+        && myProfile().status == 'approved'
+        && myProfile().role == 'admin';
+    }
+    function validBenefits(data) {
+      return !('benefits' in data)
+        || (data.benefits is list && data.benefits.size() <= 4);
+    }
+    function pendingSubmission(data) {
+      return signedIn()
+        && data.ownerUid == uid()
+        && data.status == 'pending'
+        && validBenefits(data);
+    }
+    function canReadListing(data) {
+      return data.status == 'approved'
+        || isStaff()
+        || (signedIn() && data.ownerUid == uid());
+    }
+
+    // ---------- User profiles ----------
+    match /users/{userId} {
+      // Own account profile, or admin. Account profiles are private and
+      // are not public listings.
+      allow get: if signedIn() && (uid() == userId || isAdmin());
+      allow list: if isAdmin();
+
+      // New users create their own regular account, approved immediately.
+      // Account creation needs no review. Nobody can make themselves
+      // employee/admin.
+      allow create: if signedIn()
+        && uid() == userId
+        && request.resource.data.role == 'regular'
+        && request.resource.data.status == 'approved'
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'accountType', 'role', 'status',
+          'savedJobIds', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.accountType in ['Job seeker', 'Employer', 'Business', 'Student'];
+
+      // Owners may edit their own profile but never role/status.
+      // Admins may change anything (including promoting employees).
+      // Employees cannot change any user's role or status.
+      // Legacy migration: a regular account created under the old model
+      // with status pending_review may approve only itself, changing
+      // only status + updatedAt, role unchanged.
+      allow update: if isAdmin()
+        || (signedIn() && uid() == userId
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status']))
+        || (signedIn() && uid() == userId
+            && resource.data.role == 'regular'
+            && resource.data.status == 'pending_review'
+            && request.resource.data.role == 'regular'
+            && request.resource.data.status == 'approved'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status', 'updatedAt']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Jobs ----------
+    match /jobs/{jobId} {
+      allow get, list: if canReadListing(resource.data);
+      allow create: if pendingSubmission(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'title', 'company', 'location', 'category', 'type', 'salary',
+          'benefits', 'description', 'ownerUid', 'status',
+          'createdAt', 'updatedAt'
+        ]);
+      // Only staff approve/reject. Owners cannot self-approve.
+      allow update: if isStaff();
+      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+    }
+
+    // ---------- Companies ----------
+    match /companies/{companyId} {
+      allow get, list: if canReadListing(resource.data);
+      // Admin may create/update the official Al-Islam MD company listing.
+      allow create, update: if isAdmin() && companyId == 'al-islam-md'
+        && request.resource.data.status == 'approved';
+      allow create: if pendingSubmission(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'name', 'category', 'location', 'website', 'about', 'benefits',
+          'ownerUid', 'status', 'createdAt', 'updatedAt'
+        ]);
+      allow update: if isStaff();
+      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+    }
+
+    // ---------- Directory ----------
+    match /directory/{listingId} {
+      allow get, list: if canReadListing(resource.data);
+      // Admin may create/update the official Al-Islam MD directory listing.
+      allow create, update: if isAdmin() && listingId == 'al-islam-md'
+        && request.resource.data.status == 'approved';
+      allow create: if pendingSubmission(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'name', 'category', 'location', 'link', 'description',
+          'ownerUid', 'status', 'createdAt', 'updatedAt'
+        ]);
+      allow update: if isStaff();
+      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+    }
+
+    // ---------- Events & courses ----------
+    match /events/{eventId} {
+      allow get, list: if canReadListing(resource.data);
+      allow create: if pendingSubmission(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'title', 'when', 'where', 'price', 'link', 'description',
+          'ownerUid', 'status', 'createdAt', 'updatedAt'
+        ]);
+      allow update: if isStaff();
+      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+    }
+
+    // ---------- Official site listings (Al-Islam MD) ----------
+    // Single editable document: siteListings/al-islam-md holds the
+    // Al-Islam MD company + directory + offers shown across the site.
+    // Public reads it only when approved; only admin writes it, and
+    // admin edits go public immediately. Employees cannot edit it.
+    match /siteListings/{listingId} {
+      allow get: if resource.data.status == 'approved' || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && listingId == 'al-islam-md'
+        && request.resource.data.status == 'approved'
+        && request.resource.data.keys().hasOnly([
+          'name', 'category', 'location', 'website', 'contactEmail', 'about',
+          'benefits', 'directoryDescription', 'directoryLink', 'offers',
+          'status', 'ownerUid', 'updatedBy', 'createdAt', 'updatedAt'
+        ]);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Applications ----------
+    match /applications/{applicationId} {
+      allow get, list: if isStaff()
+        || (signedIn() && resource.data.applicantUid == uid());
+      allow create: if signedIn()
+        && request.resource.data.applicantUid == uid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly([
+          'jobId', 'jobTitle', 'applicantUid', 'name', 'email',
+          'message', 'status', 'createdAt'
+        ]);
+      allow update: if isStaff();
+      allow delete: if isStaff() || (signedIn() && resource.data.applicantUid == uid());
+    }
+
+    // ---------- Job alerts ----------
+    match /jobAlerts/{alertId} {
+      allow get, list: if isStaff()
+        || (signedIn() && resource.data.ownerUid == uid());
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'email', 'keywords', 'status', 'createdAt'
+        ]);
+      allow update, delete: if isStaff()
+        || (signedIn() && resource.data.ownerUid == uid());
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
