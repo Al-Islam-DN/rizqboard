@@ -5,8 +5,8 @@ rules_version = '2';
 // Accounts are instant: regular sign-in and Google sign-in need no
 // approval. Business listings (jobs, companies, directory, events) are
 // reviewed by approved Al-Islam MD employees/admins before going public.
-// Founder (Owner) account type is restricted to dawude627@gmail.com
-// and al-islam-md@agentmail.to only.
+// Founder (Owner) account type is restricted to dawude627@gmail.com only for now.
+// Add al-islam-md@agentmail.to later, after Dawud creates that account himself.
 // Al-Islam MD's own listing (siteListings/al-islam-md) is admin-editable
 // and goes public immediately when the admin saves it.
 // Company owners may edit their own company; approved stays public and
@@ -41,7 +41,7 @@ service cloud.firestore {
     }
     function isFounderOwnerEmail(email) {
       return email is string
-        && email.lower() in ['dawude627@gmail.com', 'al-islam-md@agentmail.to'];
+        && email.lower() in ['dawude627@gmail.com'];
     }
     function validAccountType(data, email) {
       return data.accountType in ['Job seeker', 'Employer', 'Business', 'Student']

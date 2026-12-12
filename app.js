@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.8";
+import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.9";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -75,7 +75,8 @@ let saved = new Set(store.get("uw_saved", []));
 
 const ACCOUNT_TYPES = ["Job seeker", "Founder", "Employer", "Business", "Student"];
 const PUBLIC_ACCOUNT_TYPES = ["Job seeker", "Employer", "Business", "Student"];
-const FOUNDER_OWNER_EMAILS = ["dawude627@gmail.com", "al-islam-md@agentmail.to"];
+// Founder is locked to the owner Gmail only for now. Add al-islam-md@agentmail.to later, after Dawud creates that account himself.
+const FOUNDER_OWNER_EMAILS = ["dawude627@gmail.com"];
 const canBeFounder = email => FOUNDER_OWNER_EMAILS.includes(String(email || "").trim().toLowerCase());
 const selectableAccountTypes = email => canBeFounder(email) ? ACCOUNT_TYPES : PUBLIC_ACCOUNT_TYPES;
 const isStaff = () => Boolean(profile && ["employee", "admin"].includes(profile.role) && profile.status === "approved");
