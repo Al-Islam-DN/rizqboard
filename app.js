@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.7";
+import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.8";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -74,6 +74,10 @@ let mySubmissions = [];
 let saved = new Set(store.get("uw_saved", []));
 
 const ACCOUNT_TYPES = ["Job seeker", "Founder", "Employer", "Business", "Student"];
+const PUBLIC_ACCOUNT_TYPES = ["Job seeker", "Employer", "Business", "Student"];
+const FOUNDER_OWNER_EMAILS = ["dawude627@gmail.com", "al-islam-md@agentmail.to"];
+const canBeFounder = email => FOUNDER_OWNER_EMAILS.includes(String(email || "").trim().toLowerCase());
+const selectableAccountTypes = email => canBeFounder(email) ? ACCOUNT_TYPES : PUBLIC_ACCOUNT_TYPES;
 const isStaff = () => Boolean(profile && ["employee", "admin"].includes(profile.role) && profile.status === "approved");
 const isAdmin = () => Boolean(profile && profile.role === "admin" && profile.status === "approved");
 function renderEditButtons() { $$("[data-edit-alislam]").forEach(b => { b.hidden = !isAdmin(); }); }
@@ -294,7 +298,7 @@ function renderAccount() {
     Account type: <span class="badge account-type">${esc(accountType)}</span>
     <label class="account-type-label">Change account type
       <select id="accountTypeSelect" aria-label="Change account type">
-        ${ACCOUNT_TYPES.map(t => `<option ${t === accountType ? "selected" : ""}>${esc(t)}</option>`).join("")}
+        ${selectableAccountTypes(currentUser?.email || profile?.email).map(t => `<option ${t === accountType ? "selected" : ""}>${esc(t)}</option>`).join("")}
       </select>
     </label>
     <span class="form-msg" id="accountTypeMsg" aria-live="polite"></span>
@@ -361,7 +365,7 @@ async function ensureProfile(user, extra = {}) {
     await fb.fs.setDoc(ref, {
       name: extra.name || user.displayName || "",
       email: user.email || "",
-      accountType: ACCOUNT_TYPES.includes(extra.accountType) ? extra.accountType : "Job seeker",
+      accountType: (ACCOUNT_TYPES.includes(extra.accountType) && (extra.accountType !== "Founder" || canBeFounder(user.email))) ? extra.accountType : "Job seeker",
       role: "regular",
       status: "approved",
       savedJobIds: [],
@@ -850,7 +854,7 @@ document.addEventListener("change", async e => {
   if (e.target.id !== "accountTypeSelect" || !currentUser || !fb) return;
   const nextType = e.target.value;
   const msg = $("#accountTypeMsg");
-  if (!ACCOUNT_TYPES.includes(nextType)) return;
+  if (!selectableAccountTypes(currentUser.email).includes(nextType)) return;
   e.target.disabled = true;
   if (msg) msg.textContent = "Saving…";
   try {

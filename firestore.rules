@@ -5,6 +5,8 @@ rules_version = '2';
 // Accounts are instant: regular sign-in and Google sign-in need no
 // approval. Business listings (jobs, companies, directory, events) are
 // reviewed by approved Al-Islam MD employees/admins before going public.
+// Founder (Owner) account type is restricted to dawude627@gmail.com
+// and al-islam-md@agentmail.to only.
 // Al-Islam MD's own listing (siteListings/al-islam-md) is admin-editable
 // and goes public immediately when the admin saves it.
 // Company owners may edit their own company; approved stays public and
@@ -36,6 +38,14 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(uid()))
         && myProfile().status == 'approved'
         && myProfile().role == 'admin';
+    }
+    function isFounderOwnerEmail(email) {
+      return email is string
+        && email.lower() in ['dawude627@gmail.com', 'al-islam-md@agentmail.to'];
+    }
+    function validAccountType(data, email) {
+      return data.accountType in ['Job seeker', 'Employer', 'Business', 'Student']
+        || (data.accountType == 'Founder' && isFounderOwnerEmail(email));
     }
     function validBenefits(data) {
       return !('benefits' in data)
@@ -75,7 +85,7 @@ service cloud.firestore {
           'name', 'email', 'accountType', 'role', 'status',
           'savedJobIds', 'createdAt', 'updatedAt'
         ])
-        && request.resource.data.accountType in ['Job seeker', 'Founder', 'Employer', 'Business', 'Student'];
+        && validAccountType(request.resource.data, request.auth.token.email);
 
       // Owners may edit their own profile but never role/status.
       // Admins may change anything (including promoting employees).
@@ -83,15 +93,17 @@ service cloud.firestore {
       // Legacy migration: a regular account created under the old model
       // with status pending_review may approve only itself, changing
       // only status + updatedAt, role unchanged.
-      allow update: if isAdmin()
+      allow update: if (isAdmin()
+            && validAccountType(request.resource.data, resource.data.email))
         || (signedIn() && uid() == userId
-            && request.resource.data.accountType in ['Job seeker', 'Founder', 'Employer', 'Business', 'Student']
+            && validAccountType(request.resource.data, request.auth.token.email)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status']))
         || (signedIn() && uid() == userId
             && resource.data.role == 'regular'
             && resource.data.status == 'pending_review'
             && request.resource.data.role == 'regular'
             && request.resource.data.status == 'approved'
+            && validAccountType(request.resource.data, request.auth.token.email)
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'updatedAt']));
 
