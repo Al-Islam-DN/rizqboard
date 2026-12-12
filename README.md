@@ -59,7 +59,7 @@ Until step 2 is done, the site stays browsable and sign-in shows an honest "Acco
 
 - `users/{uid}` — name, email, accountType, role (`regular`/`employee`/`admin`), status (`approved`; legacy `pending_review` regular accounts auto-migrate to `approved` on sign-in), savedJobIds, createdAt.
 - `jobs/{id}` — title, company, location, category, type, salary, benefits[], description, ownerUid, status (`pending`/`approved`/`rejected`), createdAt, reviewedBy/At.
-- `companies/{id}` — name, category, location, website, about, benefits[], ownerUid, status, createdAt, reviewedBy/At.
+- `companies/{id}` — name, category, location, website, about, benefits[], hiringStatus (`hiring`/`not_hiring`, required), paysEmployees (boolean, required), ownerUid, status, createdAt, reviewedBy/At. Owners can edit their own company; approved stays public, status/owner cannot change. Companies page has a Hiring only filter and hiring/pays badges.
 - `directory/{id}` — name, category, location, link, description, ownerUid, status, createdAt, reviewedBy/At.
 - `events/{id}` — title, when, where, price, link, description, ownerUid, status, createdAt, reviewedBy/At.
 - `applications/{id}` — jobId, jobTitle, applicantUid, name, email, message, status, createdAt.
@@ -96,8 +96,11 @@ Top navigation is always visible, like a business website. Each option is its ow
 ## Editable Al-Islam MD listing (v4)
 
 - When Dawud is signed in as **admin**, an **“Edit Al-Islam MD listing”** button appears on Home (featured card), Companies, Directory, and Products & Deals pages.
-- Editable: company name, tagline/category, location, website, contact email, about, benefits chips, directory description/link, and the full offers list (title, price, description, link; add/remove offers).
+- Editable: company name, tagline/category, location, website, contact email, about, benefits chips, hiring status, pays-employees choice, directory description/link, and the full offers list (title, price, description, link; add/remove offers).
+- Fixed **Made By Al-Islam MD** badge (bottom-right) expands on hover/focus/tap and links to al-islam-md.netlify.app.
 - Data model: one Firestore document **`siteListings/al-islam-md`** with fields `name, category, location, website, contactEmail, about, benefits[], directoryDescription, directoryLink, offers[{title,price,description,link}], status: "approved", ownerUid, updatedBy, updatedAt`.
 - Public site loads `siteListings/al-islam-md` when present and approved; otherwise it falls back to the built-in real Al-Islam MD defaults, so the site never breaks if the document is missing/offline.
 - Admin edits go public immediately. Regular users and employees cannot edit the Al-Islam MD listing; employees only review other business listings.
 - **Rules change to publish:** replace Firestore rules with the updated `firestore.rules` in this folder. It adds `siteListings` (public read approved only, admin-only write of `al-islam-md`) and allows admin create/update of `companies/al-islam-md` and `directory/al-islam-md` as approved. Accounts stay instant; other business listings stay pending until staff approval.
+
+- **Rules change to publish (v6):** updated `firestore.rules` requires valid hiringStatus/paysEmployees on company create and on Al-Islam MD siteListing save, and allows company owners to update only their own company without changing ownerUid/status/createdAt/review fields.

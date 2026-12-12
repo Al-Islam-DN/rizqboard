@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.5";
+import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.6";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -81,6 +81,15 @@ const badge = item => item.status === "pending" ? `<span class="badge pending">P
   : item.status === "rejected" ? `<span class="badge rejected">Rejected</span>`
   : item.real ? `<span class="badge real">Al-Islam MD</span>`
   : `<span class="badge approved">Approved</span>`;
+const companyBadges = c => {
+  const out = [];
+  if (c.hiringStatus === "hiring") out.push(`<span class="badge hiring">Hiring</span>`);
+  else if (c.hiringStatus === "not_hiring") out.push(`<span class="badge not-hiring">Not hiring</span>`);
+  if (c.paysEmployees === true) out.push(`<span class="badge pays">Pays employees</span>`);
+  else if (c.paysEmployees === false) out.push(`<span class="badge volunteer">Does not pay employees</span>`);
+  return out.length ? `<div class="company-badges">${out.join("")}</div>` : "";
+};
+const isOwnCompany = c => Boolean(currentUser && c.ownerUid === currentUser.uid && c.id !== "al-islam-md");
 const tsValue = v => v?.toMillis ? v.toMillis() : (v?.seconds ? v.seconds * 1000 : Date.parse(v || 0) || 0);
 
 function setAuthMessage(msg) { $("#authMsg").textContent = msg || ""; }
@@ -185,18 +194,28 @@ function openJob(id) {
 function closeModal() { $("#jobModal").hidden = true; }
 
 function renderCompanies() {
-  const list = [ ...realCompanies(), ...approvedCompanies.filter(c => c.id !== 'al-islam-md')];
+  const hiringOnly = $("#hiringOnly")?.checked;
+  const all = [ ...realCompanies(), ...approvedCompanies.filter(c => c.id !== 'al-islam-md')];
+  const list = hiringOnly ? all.filter(c => c.hiringStatus === "hiring") : all;
+  $("#companyResultCount").textContent = hiringOnly
+    ? `${list.length} hiring compan${list.length === 1 ? "y" : "ies"} found`
+    : `${all.length} approved compan${all.length === 1 ? "y" : "ies"}`;
   $("#noCompanies").hidden = list.length > 0;
+  $("#noCompanies").textContent = hiringOnly
+    ? "No approved companies are marked Hiring yet."
+    : "No approved companies yet. Add your company for review below.";
   $("#companyList").innerHTML = list.map(c => `
     <article class="card">
       ${badge(c)}
       <h3>${esc(c.name)}</h3>
       <p class="meta">${esc(c.category)} · ${esc(c.location || "")}</p>
       <p>${esc(c.about || c.description || "")}</p>
+      ${companyBadges(c)}
       ${chips(c.benefits)}
       <div class="actions">
         ${c.website ? `<a class="btn btn-gold btn-small" href="${esc(c.website)}" target="_blank" rel="noopener">Visit website</a>` : ""}
         ${c.id === "al-islam-md" ? `<a class="btn btn-emerald btn-small" href="https://business-1-phi.vercel.app" target="_blank" rel="noopener">Main site</a>` : ""}
+        ${isOwnCompany(c) ? `<button class="btn btn-emerald btn-small" type="button" data-edit-company="${esc(c.id)}">Edit my company</button>` : ""}
       </div>
     </article>`).join("");
   updateStats();
@@ -213,6 +232,7 @@ function renderFeatured() {
   $("#featuredName").textContent = alIslamListing.name || "Al-Islam MD";
   $("#featuredAbout").textContent = alIslamListing.about || defaultListing.about;
   const w = $("#featuredWebsite"); w.href = alIslamListing.website || defaultListing.website;
+  $("#featuredCompanyBadges").innerHTML = companyBadges(alIslamListing);
   renderEditButtons();
 }
 function renderListing() { renderFeatured(); renderCompanies(); renderDirectory(); renderDeals(); }
@@ -246,7 +266,10 @@ function renderMySubmissions() {
   $("#mySubmissionList").innerHTML = mySubmissions.length ? mySubmissions.map(s => `
     <article class="card">${badge(s)}<h3>${esc(s.title || s.name)}</h3>
     <p class="meta">${esc(s.kind)} · ${esc(s.status === "pending" ? "Waiting for review" : s.status)}</p>
-    <p>${esc(s.description || s.about || "")}</p></article>`).join("")
+    <p>${esc(s.description || s.about || "")}</p>
+    ${s.collection === "companies" ? companyBadges(s) : ""}
+    ${s.collection === "companies" ? `<div class="actions"><button class="btn btn-emerald btn-small" type="button" data-edit-company="${esc(s.id)}">Edit my company</button></div>` : ""}
+    </article>`).join("")
     : `<p class="empty">You have not submitted anything yet. Jobs, companies, listings, and events you submit will show here while they wait for review.</p>`;
 }
 
@@ -487,6 +510,7 @@ async function loadReviewQueue() {
       <p class="meta">${esc(item.kind)}${item.email ? " · " + esc(item.email) : ""}${item.company ? " · " + esc(item.company) : ""}${item.category ? " · " + esc(item.category) : ""}${item.location ? " · " + esc(item.location) : ""}</p>
       <p>${esc(item.description || item.about || "")}</p>
       ${item.website || item.link ? `<p><a href="${esc(item.website || item.link)}" target="_blank" rel="noopener">${esc(item.website || item.link)}</a></p>` : ""}
+      ${item.collection === "companies" ? companyBadges(item) : ""}
       ${chips(item.benefits)}
       <div class="actions">
         <button class="btn btn-gold btn-small" data-review="approved" data-collection="${esc(item.collection)}" data-id="${esc(item.id)}">Approve</button>
@@ -532,6 +556,8 @@ function openEditListing() {
   setVal("contactEmail", alIslamListing.contactEmail);
   setVal("about", alIslamListing.about);
   setVal("benefits", (alIslamListing.benefits || []).join(", "));
+  $$('input[name="hiringStatus"]', f).forEach(r => { r.checked = r.value === alIslamListing.hiringStatus; });
+  $$('input[name="paysEmployees"]', f).forEach(r => { r.checked = typeof alIslamListing.paysEmployees === "boolean" && r.value === String(alIslamListing.paysEmployees); });
   setVal("directoryDescription", alIslamListing.directoryDescription);
   setVal("directoryLink", alIslamListing.directoryLink);
   $("#offerEditor").innerHTML = (alIslamListing.offers || []).map(offerRow).join("");
@@ -554,6 +580,7 @@ async function saveEditListing(form) {
     name: fd.get("name"), category: fd.get("category"), location: fd.get("location"),
     website: fd.get("website"), contactEmail: fd.get("contactEmail"), about: fd.get("about"),
     benefits: String(fd.get("benefits") || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 8),
+    hiringStatus: fd.get("hiringStatus"), paysEmployees: fd.get("paysEmployees") === "true",
     directoryDescription: fd.get("directoryDescription"), directoryLink: fd.get("directoryLink"),
     offers, status: "approved", ownerUid: currentUser.uid,
     updatedBy: currentUser.uid, updatedAt: fb.fs.serverTimestamp()
@@ -565,6 +592,54 @@ async function saveEditListing(form) {
     renderListing();
     msg.textContent = "Saved. Your Al-Islam MD listing is updated publicly.";
     setTimeout(closeEditListing, 900);
+  } catch (err) { msg.textContent = friendlyError(err); }
+}
+
+/* ---------------- Edit own company ---------------- */
+let editingCompany = null;
+function openEditCompany(id) {
+  const company = approvedCompanies.find(c => c.id === id)
+    || mySubmissions.find(s => s.collection === "companies" && s.id === id);
+  if (!company || !isOwnCompany(company)) return;
+  editingCompany = company;
+  const f = $("#editCompanyForm");
+  const setVal = (name, value) => { f.querySelector(`[name="${name}"]`).value = value || ""; };
+  setVal("name", company.name); setVal("category", company.category);
+  setVal("location", company.location); setVal("website", company.website);
+  setVal("about", company.about || company.description);
+  $$('input[name="hiringStatus"]', f).forEach(r => { r.checked = r.value === company.hiringStatus; });
+  $$('input[name="paysEmployees"]', f).forEach(r => { r.checked = typeof company.paysEmployees === "boolean" && r.value === String(company.paysEmployees); });
+  $$('input[name="benefit"]', f).forEach(i => { i.checked = (company.benefits || []).includes(i.value); });
+  $("#editCompanyMsg").textContent = company.status === "approved"
+    ? "This company is approved. Saving keeps it approved and public."
+    : "Saving keeps its current review status.";
+  $("#editCompanyModal").hidden = false;
+  f.querySelector('[name="name"]').focus();
+}
+function closeEditCompany() { $("#editCompanyModal").hidden = true; editingCompany = null; }
+async function saveEditCompany(form) {
+  const msg = $("#editCompanyMsg");
+  if (!editingCompany || !isOwnCompany(editingCompany)) { msg.textContent = "Only the company owner can edit this listing."; return; }
+  const fd = new FormData(form);
+  const data = {
+    name: fd.get("name"), category: fd.get("category"), location: fd.get("location"),
+    website: fd.get("website"), about: fd.get("about"), benefits: fd.getAll("benefit"),
+    hiringStatus: fd.get("hiringStatus"), paysEmployees: fd.get("paysEmployees") === "true",
+    hiringStatus: fd.get("hiringStatus"), paysEmployees: fd.get("paysEmployees") === "true",
+    updatedAt: fb.fs.serverTimestamp()
+  };
+  msg.textContent = "Saving…";
+  try {
+    // Status and ownerUid are intentionally not sent: they cannot change here.
+    await fb.fs.updateDoc(fb.fs.doc(fb.db, "companies", editingCompany.id), data);
+    const local = { ...data, updatedAt: new Date() };
+    approvedCompanies = approvedCompanies.map(c => c.id === editingCompany.id ? { ...c, ...local } : c);
+    mySubmissions = mySubmissions.map(s => s.collection === "companies" && s.id === editingCompany.id ? { ...s, ...local } : s);
+    renderCompanies(); renderMySubmissions();
+    msg.textContent = editingCompany.status === "approved"
+      ? "Saved. Your company stays approved and public."
+      : "Saved. Its review status did not change.";
+    setTimeout(closeEditCompany, 900);
   } catch (err) { msg.textContent = friendlyError(err); }
 }
 
@@ -642,7 +717,7 @@ $("#heroSignInBtn")?.addEventListener("click", () => openAuth("create"));
 $("#signOutBtn").addEventListener("click", async () => {
   if (fb) await fb.authMod.signOut(fb.auth).catch(() => {});
   currentUser = null; profile = null; mySubmissions = [];
-  renderAccount(); renderMySubmissions(); renderJobs();
+  renderAccount(); renderMySubmissions(); renderJobs(); renderCompanies();
 });
 $$("[data-auth-tab]").forEach(btn => btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab)));
 $("#authClose").addEventListener("click", closeAuth);
@@ -677,7 +752,7 @@ $("#jobList").addEventListener("click", e => {
 });
 $("#modalClose").addEventListener("click", closeModal);
 $("#jobModal").addEventListener("click", e => { if (e.target.id === "jobModal") closeModal(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closeAuth(); closeEditListing(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closeAuth(); closeEditListing(); closeEditCompany(); } });
 
 ["dirSearch", "dirCategory"].forEach(id => {
   $("#" + id).addEventListener("input", renderDirectory);
@@ -737,6 +812,7 @@ $("#alertForm").addEventListener("submit", async e => {
   } catch (err) { msg.textContent = friendlyError(err); }
 });
 
+$("#hiringOnly").addEventListener("change", renderCompanies);
 $("#refreshReview").addEventListener("click", loadReviewQueue);
 $("#reviewList").addEventListener("click", e => {
   const btn = e.target.closest("[data-review]");
@@ -745,6 +821,8 @@ $("#reviewList").addEventListener("click", e => {
 
 document.addEventListener("click", e => {
   if (e.target.closest("[data-edit-alislam]")) openEditListing();
+  const editCompanyBtn = e.target.closest("[data-edit-company]");
+  if (editCompanyBtn) openEditCompany(editCompanyBtn.dataset.editCompany);
   const rm = e.target.closest("[data-remove-offer]");
   if (rm) rm.closest(".offer-row")?.remove();
 });
@@ -752,6 +830,9 @@ $("#editListingClose").addEventListener("click", closeEditListing);
 $("#editListingModal").addEventListener("click", e => { if (e.target.id === "editListingModal") closeEditListing(); });
 $("#addOfferBtn").addEventListener("click", () => { $("#offerEditor").insertAdjacentHTML("beforeend", offerRow()); });
 $("#editListingForm").addEventListener("submit", e => { e.preventDefault(); saveEditListing(e.target); });
+$("#editCompanyClose").addEventListener("click", closeEditCompany);
+$("#editCompanyModal").addEventListener("click", e => { if (e.target.id === "editCompanyModal") closeEditCompany(); });
+$("#editCompanyForm").addEventListener("submit", e => { e.preventDefault(); saveEditCompany(e.target); });
 
 /* ---------------- Init ---------------- */
 renderJobs(); renderListing(); renderEvents();

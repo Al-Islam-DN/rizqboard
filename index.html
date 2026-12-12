@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RizqBoard — Halal jobs, Muslim businesses, and barakah">
 <meta name="twitter:description" content="Prayer-friendly jobs, Muslim companies, a business directory, events, and courses. By Al-Islam MD.">
-<link rel="stylesheet" href="styles.css?v=2026.12.11.5">
+<link rel="stylesheet" href="styles.css?v=2026.12.11.6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052e22'/%3E%3Cpath d='M20 50V14h16v8H28v6h8v8h-8v14zM36 14h8v14h-8zM34 36l10 14h-10l-8-14z' fill='%23d4af37'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -80,6 +80,7 @@
         <li>Hifz, Madrasah &amp; School websites $50–$100+</li>
         <li>Developing Webskill Course $50</li>
       </ul>
+      <div id="featuredCompanyBadges" class="company-badges"></div>
       <a class="btn btn-gold" id="featuredWebsite" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener">Visit Al-Islam MD</a>
       <button class="btn btn-outline-light edit-listing-btn" type="button" data-edit-alislam hidden>Edit Al-Islam MD listing</button>
     </aside>
@@ -141,6 +142,10 @@
     <p class="eyebrow dark">Companies</p><h2>Muslim companies and sponsors</h2>
     <p class="section-copy">Approved company listings only. New business listings are reviewed by Al-Islam MD before they appear here.</p>
     <button class="btn btn-gold edit-listing-btn" type="button" data-edit-alislam hidden>Edit Al-Islam MD listing</button>
+    <form class="filters compact" aria-label="Company filters">
+      <label class="toggle"><input type="checkbox" id="hiringOnly"> Hiring only</label>
+    </form>
+    <p id="companyResultCount" class="result-count" aria-live="polite"></p>
     <div id="companyList" class="card-grid"></div>
     <p id="noCompanies" class="empty" hidden>No approved companies yet. Add your company for review below.</p>
   </div>
@@ -206,6 +211,14 @@
         <label>Location <input name="location" placeholder="City, State / Remote"></label>
         <label>Website <input name="website" type="url" placeholder="https://…"></label>
         <label>About <textarea name="about" rows="4" required></textarea></label>
+        <fieldset><legend>Is your company hiring?</legend>
+          <label class="inline"><input type="radio" name="hiringStatus" value="hiring" required> Hiring</label>
+          <label class="inline"><input type="radio" name="hiringStatus" value="not_hiring" required> Not hiring</label>
+        </fieldset>
+        <fieldset><legend>Will your company pay employees?</legend>
+          <label class="inline"><input type="radio" name="paysEmployees" value="true" required> Will pay employees</label>
+          <label class="inline"><input type="radio" name="paysEmployees" value="false" required> Does not pay employees (volunteer)</label>
+        </fieldset>
         <fieldset><legend>Benefits</legend>
           <label class="inline"><input type="checkbox" name="benefit" value="Jumu'ah time"> Jumu'ah time</label>
           <label class="inline"><input type="checkbox" name="benefit" value="Prayer breaks"> Prayer breaks</label>
@@ -326,6 +339,14 @@
       <label>Contact email <input name="contactEmail" type="email"></label>
       <label>About / description <textarea name="about" rows="5" required></textarea></label>
       <label>Benefits chips (comma separated) <input name="benefits" placeholder="Jumu'ah time, Prayer breaks, Eid off, Halal workplace"></label>
+      <fieldset><legend>Is Al-Islam MD hiring?</legend>
+        <label class="inline"><input type="radio" name="hiringStatus" value="hiring" required> Hiring</label>
+        <label class="inline"><input type="radio" name="hiringStatus" value="not_hiring" required> Not hiring</label>
+      </fieldset>
+      <fieldset><legend>Will Al-Islam MD pay employees?</legend>
+        <label class="inline"><input type="radio" name="paysEmployees" value="true" required> Will pay employees</label>
+        <label class="inline"><input type="radio" name="paysEmployees" value="false" required> Does not pay employees (volunteer)</label>
+      </fieldset>
       <label>Directory description <textarea name="directoryDescription" rows="3"></textarea></label>
       <label>Directory link <input name="directoryLink" type="url"></label>
       <h4>Offers / products</h4>
@@ -333,6 +354,37 @@
       <button class="btn btn-emerald" type="button" id="addOfferBtn">Add offer</button>
       <button class="btn btn-gold" type="submit">Save Al-Islam MD listing</button>
       <p class="form-msg" id="editListingMsg" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editCompanyModal" hidden>
+  <div class="modal edit-modal" role="dialog" aria-modal="true" aria-labelledby="editCompanyTitle">
+    <button class="modal-close" id="editCompanyClose" aria-label="Close edit my company">×</button>
+    <h3 id="editCompanyTitle">Edit my company</h3>
+    <p class="section-copy">Only the company owner can edit this listing. Approved companies stay approved and public after saving; pending companies stay pending for review.</p>
+    <form id="editCompanyForm" class="panel-form" style="box-shadow:none">
+      <label>Company name <input name="name" required></label>
+      <label>Category <input name="category" required></label>
+      <label>Location <input name="location"></label>
+      <label>Website <input name="website" type="url" placeholder="https://…"></label>
+      <label>About <textarea name="about" rows="5" required></textarea></label>
+      <fieldset><legend>Is your company hiring?</legend>
+        <label class="inline"><input type="radio" name="hiringStatus" value="hiring" required> Hiring</label>
+        <label class="inline"><input type="radio" name="hiringStatus" value="not_hiring" required> Not hiring</label>
+      </fieldset>
+      <fieldset><legend>Will your company pay employees?</legend>
+        <label class="inline"><input type="radio" name="paysEmployees" value="true" required> Will pay employees</label>
+        <label class="inline"><input type="radio" name="paysEmployees" value="false" required> Does not pay employees (volunteer)</label>
+      </fieldset>
+      <fieldset><legend>Benefits</legend>
+        <label class="inline"><input type="checkbox" name="benefit" value="Jumu'ah time"> Jumu'ah time</label>
+        <label class="inline"><input type="checkbox" name="benefit" value="Prayer breaks"> Prayer breaks</label>
+        <label class="inline"><input type="checkbox" name="benefit" value="Eid off"> Eid off</label>
+        <label class="inline"><input type="checkbox" name="benefit" value="Halal workplace"> Halal workplace</label>
+      </fieldset>
+      <button class="btn btn-gold" type="submit">Save my company</button>
+      <p class="form-msg" id="editCompanyMsg" aria-live="polite"></p>
     </form>
   </div>
 </div>
@@ -383,6 +435,10 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=2026.12.11.5"></script>
+<a class="made-by-badge" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener" aria-label="Made By Al-Islam MD — visit Al-Islam MD website">
+  <span class="made-by-mark" aria-hidden="true">☪</span>
+  <span class="made-by-text">Made By Al-Islam MD</span>
+</a>
+<script type="module" src="app.js?v=2026.12.11.6"></script>
 </body>
 </html>

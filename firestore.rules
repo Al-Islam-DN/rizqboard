@@ -7,6 +7,8 @@ rules_version = '2';
 // reviewed by approved Al-Islam MD employees/admins before going public.
 // Al-Islam MD's own listing (siteListings/al-islam-md) is admin-editable
 // and goes public immediately when the admin saves it.
+// Company owners may edit their own company; approved stays public and
+// status/owner cannot change. Companies must state hiring + pays choices.
 // Public sees APPROVED business listings only.
 // First admin: create an account, then in Firebase Console > Firestore
 // set users/{uid}.role = "admin" and users/{uid}.status = "approved".
@@ -38,6 +40,10 @@ service cloud.firestore {
     function validBenefits(data) {
       return !('benefits' in data)
         || (data.benefits is list && data.benefits.size() <= 4);
+    }
+    function validCompanyChoices(data) {
+      return data.hiringStatus in ['hiring', 'not_hiring']
+        && data.paysEmployees is bool;
     }
     function pendingSubmission(data) {
       return signedIn()
@@ -112,10 +118,26 @@ service cloud.firestore {
       allow create, update: if isAdmin() && companyId == 'al-islam-md'
         && request.resource.data.status == 'approved';
       allow create: if pendingSubmission(request.resource.data)
+        && validCompanyChoices(request.resource.data)
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'about', 'benefits',
+          'hiringStatus', 'paysEmployees',
           'ownerUid', 'status', 'createdAt', 'updatedAt'
         ]);
+      // Owners may edit their own company (approved stays approved/public,
+      // pending stays pending). They cannot change owner, status, creation
+      // time, or review fields, and hiring/pay choices must stay valid.
+      allow update: if signedIn() && resource.data.ownerUid == uid()
+        && validBenefits(request.resource.data)
+        && validCompanyChoices(request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'name', 'category', 'location', 'website', 'about', 'benefits',
+          'hiringStatus', 'paysEmployees',
+          'ownerUid', 'status', 'createdAt', 'updatedAt',
+          'reviewedBy', 'reviewedAt'
+        ])
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['ownerUid', 'status', 'createdAt', 'reviewedBy', 'reviewedAt']);
       allow update: if isStaff();
       allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
     }
@@ -158,9 +180,11 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && listingId == 'al-islam-md'
         && request.resource.data.status == 'approved'
+        && validCompanyChoices(request.resource.data)
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'contactEmail', 'about',
-          'benefits', 'directoryDescription', 'directoryLink', 'offers',
+          'benefits', 'hiringStatus', 'paysEmployees',
+          'directoryDescription', 'directoryLink', 'offers',
           'status', 'ownerUid', 'updatedBy', 'createdAt', 'updatedAt'
         ]);
       allow delete: if isAdmin();

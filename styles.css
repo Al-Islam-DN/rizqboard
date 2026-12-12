@@ -142,3 +142,16 @@ button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 .offer-row{display:grid;grid-template-columns:1.2fr .6fr 1.6fr 1fr auto;gap:.6rem;align-items:end;border:1px solid #e7ddc2;border-radius:14px;padding:.8rem;margin:.6rem 0;background:#fffdf4}
 .offer-row label{margin:0}
 @media(max-width:860px){.offer-row{grid-template-columns:1fr}}
+
+/* Hiring / pays badges + Made By badge (v6) */
+.company-badges{display:flex;flex-wrap:wrap;gap:.4rem;margin:.35rem 0}
+.badge.hiring{background:var(--gold);color:#1c1602}
+.badge.not-hiring{background:#e8ece9;color:var(--muted)}
+.badge.pays{background:var(--emerald-700);color:#fff}
+.badge.volunteer{background:#fde2c8;color:#7a3c05}
+.made-by-badge{position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:0;background:var(--emerald-950);color:#fff;border:2px solid var(--gold);border-radius:999px;padding:.55rem .7rem;text-decoration:none;font-weight:800;box-shadow:0 10px 26px rgba(3,36,26,.35);overflow:hidden;max-width:3.1rem;transition:max-width .45s ease,gap .45s ease,padding .45s ease}
+.made-by-mark{font-size:1.25rem;line-height:1;color:var(--gold);flex:none}
+.made-by-text{white-space:nowrap;opacity:0;transform:translateX(8px);transition:opacity .35s ease,transform .35s ease}
+.made-by-badge:hover,.made-by-badge:focus-visible,.made-by-badge:focus-within,.made-by-badge:active{max-width:16rem;gap:.5rem;padding-right:1rem}
+.made-by-badge:hover .made-by-text,.made-by-badge:focus-visible .made-by-text,.made-by-badge:focus-within .made-by-text,.made-by-badge:active .made-by-text{opacity:1;transform:translateX(0)}
+@media (prefers-reduced-motion:reduce){.made-by-badge,.made-by-text{transition:none}}
