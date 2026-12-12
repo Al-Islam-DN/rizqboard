@@ -173,3 +173,58 @@ button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 .tour-highlight{outline:4px solid var(--gold)!important;outline-offset:4px;border-radius:10px;box-shadow:0 0 0 8px rgba(212,175,55,.28)!important;position:relative;z-index:65}
 @media(max-width:520px){.tour-card{bottom:.7rem;padding:1rem}.account-type-label{display:flex;flex-wrap:wrap}}
 @media (prefers-reduced-motion:reduce){.tour-card{transition:none}}
+
+/* V10 security + UI polish */
+:root{--gold-text:#7c5f0e}
+.wrap{max-width:1240px}
+.hero-search label{color:var(--emerald-900)}
+.hero-search input::placeholder{color:#718078;opacity:1}
+.hero-card .btn-outline-light{color:var(--emerald-800);border-color:var(--emerald-700)}
+.eyebrow.dark,.card-label,.tour-progress{color:var(--gold-text)!important}
+.btn-gold:focus-visible,.nav-cta:focus-visible{outline-color:var(--emerald-950);box-shadow:0 0 0 5px rgba(212,175,55,.55)}
+.main-nav{gap:.35rem}
+.main-nav a{padding:.5rem .65rem;border-radius:999px;white-space:nowrap}
+.main-nav a.active{background:rgba(212,175,55,.18);color:#ffe9a8}
+.nav-signin{min-height:42px}
+.account-banner{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .8rem;background:linear-gradient(135deg,#e7f4ec,#fff8df);border-color:#c9dfc9;box-shadow:0 6px 18px rgba(3,36,26,.06)}
+.badge.account-type.founder{background:var(--emerald-950);color:#ffe9a8;border:1px solid var(--gold);letter-spacing:.09em}
+.account-type-label{margin:0 0 0 auto}
+.account-note{flex-basis:100%;font-size:.92rem;color:var(--muted)}
+.badge{font-size:.78rem;padding:.28rem .65rem;line-height:1.2}
+.badge.hiring{background:#ffe9a8;color:#5f4700;border:1px solid var(--gold)}
+.badge.pays{background:var(--emerald-800)}
+.badge.volunteer{background:#fff0d6;border:1px solid #e2b36a}
+#companies .filters.compact{display:inline-flex;width:auto;gap:1rem;padding:.65rem 1rem;border-radius:999px;flex-wrap:wrap}
+.tour-layer{background:rgba(3,36,26,.28)}
+.tour-dots{display:flex;gap:.35rem;margin:.2rem 0}
+.tour-dot{width:9px;height:9px;border-radius:50%;background:#cfe3d6}
+.tour-dot.done{background:var(--gold)}
+body.tour-open .made-by-badge{opacity:.25;pointer-events:none}
+body.tour-open.tour-final .made-by-badge{opacity:1;pointer-events:auto}
+.made-by-badge{min-width:48px;min-height:48px;justify-content:center}
+.site-footer{padding-bottom:6rem}
+.panel-form .inline{display:flex;align-items:center;gap:.55rem;min-height:44px;padding:.55rem .75rem;border:1px solid var(--line);border-radius:12px;background:#fffdf7;cursor:pointer}
+.panel-form .inline input{width:1.15rem;height:1.15rem;margin:0;accent-color:var(--emerald-700);flex:none}
+.panel-form .inline:has(input:checked){background:#fff3cf;border-color:var(--gold)}
+.modal-close{width:44px;height:44px;border-radius:50%;background:#f1f6f1}
+.form-msg.error{color:#842029}
+.form-msg.success{color:var(--emerald-700)}
+.auth-link-btn{background:transparent;border:0;color:var(--emerald-700);font-weight:800;cursor:pointer;text-decoration:underline;justify-self:start;padding:.4rem 0;min-height:44px}
+@media(max-width:1080px){
+  .nav-toggle{display:block;min-height:44px}
+  .header-inner{flex-wrap:wrap}
+  .main-nav{display:none;width:100%;flex-direction:column;align-items:stretch;padding:.6rem 0}
+  .main-nav.open{display:flex}
+  .main-nav a,.main-nav button{width:100%;min-height:44px;text-align:left;display:flex;align-items:center}
+  .main-nav .nav-cta{text-align:center;justify-content:center}
+}
+@media(max-width:860px){
+  .account-type-label{margin-left:0;width:100%}
+  .account-type-label select{flex:1}
+  .section{padding:2.2rem 0}
+  .hero{padding-top:2.2rem}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .tour-card,.made-by-badge,.made-by-text{transition:none}
+}

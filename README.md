@@ -106,3 +106,15 @@ Top navigation is always visible, like a business website. Each option is its ow
 - **Rules change to publish (v6):** updated `firestore.rules` requires valid hiringStatus/paysEmployees on company create and on Al-Islam MD siteListing save, and allows company owners to update only their own company without changing ownerUid/status/createdAt/review fields.
 
 - **Guided Tour (v7):** first visit shows a one-time tour (`rizqboard_tour_seen` in localStorage) with Next/Back/Skip and highlighted targets; replay anytime with the header/footer Tour button.
+
+## V10 (security + bug fixes + UI polish)
+
+- Company submission now sends `hiringStatus`/`paysEmployees` (v9 create-path bug fixed).
+- All user links render through `safeUrl()` (https-only, `rel="noopener noreferrer"`); Firestore rules enforce `https://` or empty for website/link fields.
+- Founder locked in rules to Dawud's UID + `dawude627@gmail.com` + verified email; profile email must equal Auth email and cannot be changed by owner.
+- Staff least-privilege: review updates only status/review fields, no approving own submissions, deletes admin-only, applications/alerts owner + admin only.
+- Approved-company sensitive edits (name/website/about/hiring/pays) go back to `pending` review and hide until approved; minor edits stay public.
+- Submissions/applications/alerts/company edits require an existing approved profile; field type/length/benefit/timestamp validation added.
+- Password reset + verification-email UI (signup stays instant); saved jobs namespaced per user and cleared on sign-out; profile-creation race guard; Google create keeps chosen account type.
+- UI: visible hero labels/edit button, gold contrast/focus, header + 1080px mobile menu, dark ♛ FOUNDER chip, bigger hiring/pay badges, Pays-employees-only filter, mobile Tour + dim/dots, form option pills, success/error messages.
+- **Rules change to publish (v10):** replace Firestore rules with updated `firestore.rules`, then push site files (cache `?v=2026.12.11.10`).

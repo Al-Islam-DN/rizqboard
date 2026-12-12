@@ -1,109 +1,154 @@
 rules_version = '2';
 
-// RizqBoard Firestore security rules.
+// RizqBoard Firestore security rules (v10).
 // (Legacy Firebase project ID ummahworks-al-islam-md is unchanged.)
 // Accounts are instant: regular sign-in and Google sign-in need no
 // approval. Business listings (jobs, companies, directory, events) are
 // reviewed by approved Al-Islam MD employees/admins before going public.
-// Founder (Owner) account type is restricted to dawude627@gmail.com only for now.
-// Add al-islam-md@agentmail.to later, after Dawud creates that account himself.
-// Al-Islam MD's own listing (siteListings/al-islam-md) is admin-editable
-// and goes public immediately when the admin saves it.
-// Company owners may edit their own company; approved stays public and
-// status/owner cannot change. Companies must state hiring + pays choices.
+// Founder (Owner) is locked to Dawud's UID + dawude627@gmail.com +
+// verified email only. Add al-islam-md@agentmail.to later, after Dawud
+// creates that account himself.
+// Staff review = status/review fields only; staff cannot approve their
+// own submissions; deletes are admin-only; applications/alerts are
+// owner + admin only. Approved-company sensitive edits go back to
+// pending review. Links must be https:// or empty.
 // Public sees APPROVED business listings only.
-// First admin: create an account, then in Firebase Console > Firestore
-// set users/{uid}.role = "admin" and users/{uid}.status = "approved".
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
-    }
-    function uid() {
-      return request.auth.uid;
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function profileExists() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(uid()));
     }
     function myProfile() {
       return get(/databases/$(database)/documents/users/$(uid())).data;
     }
+    function hasApprovedProfile() {
+      return profileExists() && myProfile().status == 'approved';
+    }
     function isStaff() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(uid()))
-        && myProfile().status == 'approved'
-        && myProfile().role in ['employee', 'admin'];
+      return hasApprovedProfile() && myProfile().role in ['employee', 'admin'];
     }
     function isAdmin() {
+      return hasApprovedProfile() && myProfile().role == 'admin';
+    }
+    function isFounderAuth() {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(uid()))
-        && myProfile().status == 'approved'
-        && myProfile().role == 'admin';
+        && uid() == 'xs8uSBVKwKVrlALHPouJOaHKi2h2'
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'dawude627@gmail.com'
+        && request.auth.token.email_verified == true;
     }
-    function isFounderOwnerEmail(email) {
-      return email is string
-        && email.lower() in ['dawude627@gmail.com'];
-    }
-    function validAccountType(data, email) {
+    function validAccountType(data) {
       return data.accountType in ['Job seeker', 'Employer', 'Business', 'Student']
-        || (data.accountType == 'Founder' && isFounderOwnerEmail(email));
+        || (data.accountType == 'Founder' && isFounderAuth());
+    }
+    function validAccountTypeAdmin(data, userId) {
+      return data.accountType in ['Job seeker', 'Employer', 'Business', 'Student']
+        || (data.accountType == 'Founder'
+            && userId == 'xs8uSBVKwKVrlALHPouJOaHKi2h2'
+            && data.email is string
+            && data.email.lower() == 'dawude627@gmail.com');
+    }
+    function str(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+    function reqStr(data, field, maxLen) {
+      return field in data && data[field] is string
+        && data[field].size() > 0 && data[field].size() <= maxLen;
+    }
+    function httpsOrEmpty(data, field) {
+      return !(field in data) || data[field] == ''
+        || (data[field] is string
+            && data[field].matches('^https://[^\\s]+$')
+            && data[field].size() <= 500);
     }
     function validBenefits(data) {
       return !('benefits' in data)
-        || (data.benefits is list && data.benefits.size() <= 4);
+        || (data.benefits is list && data.benefits.size() <= 4
+            && data.benefits.hasOnly(
+              ["Jumu'ah time", 'Prayer breaks', 'Eid off', 'Halal workplace']));
     }
     function validCompanyChoices(data) {
       return data.hiringStatus in ['hiring', 'not_hiring']
         && data.paysEmployees is bool;
     }
     function pendingSubmission(data) {
-      return signedIn()
+      return hasApprovedProfile()
         && data.ownerUid == uid()
         && data.status == 'pending'
-        && validBenefits(data);
+        && validBenefits(data)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
     }
     function canReadListing(data) {
       return data.status == 'approved'
         || isStaff()
         || (signedIn() && data.ownerUid == uid());
     }
+    // Staff may only review a pending listing: change status + review
+    // fields, never approve their own submission, never edit content.
+    function staffReview() {
+      return isStaff()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'reviewedBy', 'reviewedAt', 'updatedAt'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == uid()
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && !(request.resource.data.status == 'approved'
+             && resource.data.ownerUid == uid());
+    }
 
     // ---------- User profiles ----------
     match /users/{userId} {
-      // Own account profile, or admin. Account profiles are private and
-      // are not public listings.
       allow get: if signedIn() && (uid() == userId || isAdmin());
       allow list: if isAdmin();
 
-      // New users create their own regular account, approved immediately.
-      // Account creation needs no review. Nobody can make themselves
-      // employee/admin.
       allow create: if signedIn()
         && uid() == userId
         && request.resource.data.role == 'regular'
         && request.resource.data.status == 'approved'
+        && request.resource.data.email == request.auth.token.email
+        && str(request.resource.data, 'name', 120)
+        && request.resource.data.savedJobIds is list
+        && request.resource.data.savedJobIds.size() <= 200
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
           'name', 'email', 'accountType', 'role', 'status',
           'savedJobIds', 'createdAt', 'updatedAt'
         ])
-        && validAccountType(request.resource.data, request.auth.token.email);
+        && validAccountType(request.resource.data);
 
-      // Owners may edit their own profile but never role/status.
-      // Admins may change anything (including promoting employees).
-      // Employees cannot change any user's role or status.
-      // Legacy migration: a regular account created under the old model
-      // with status pending_review may approve only itself, changing
-      // only status + updatedAt, role unchanged.
       allow update: if (isAdmin()
-            && validAccountType(request.resource.data, resource.data.email))
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.keys().hasOnly([
+              'name', 'email', 'accountType', 'role', 'status',
+              'savedJobIds', 'createdAt', 'updatedAt'
+            ])
+            && validAccountTypeAdmin(request.resource.data, userId))
         || (signedIn() && uid() == userId
-            && validAccountType(request.resource.data, request.auth.token.email)
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status']))
+            && validAccountType(request.resource.data)
+            && request.resource.data.keys().hasOnly([
+              'name', 'email', 'accountType', 'role', 'status',
+              'savedJobIds', 'createdAt', 'updatedAt'
+            ])
+            && str(request.resource.data, 'name', 120)
+            && request.resource.data.savedJobIds is list
+            && request.resource.data.savedJobIds.size() <= 200
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAny(['email', 'role', 'status', 'createdAt']))
         || (signedIn() && uid() == userId
             && resource.data.role == 'regular'
             && resource.data.status == 'pending_review'
             && request.resource.data.role == 'regular'
             && request.resource.data.status == 'approved'
-            && validAccountType(request.resource.data, request.auth.token.email)
+            && validAccountType(request.resource.data)
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'updatedAt']));
 
@@ -114,35 +159,54 @@ service cloud.firestore {
     match /jobs/{jobId} {
       allow get, list: if canReadListing(resource.data);
       allow create: if pendingSubmission(request.resource.data)
+        && reqStr(request.resource.data, 'title', 160)
+        && reqStr(request.resource.data, 'company', 160)
+        && str(request.resource.data, 'location', 160)
+        && str(request.resource.data, 'category', 80)
+        && str(request.resource.data, 'type', 40)
+        && str(request.resource.data, 'salary', 80)
+        && str(request.resource.data, 'description', 5000)
         && request.resource.data.keys().hasOnly([
           'title', 'company', 'location', 'category', 'type', 'salary',
           'benefits', 'description', 'ownerUid', 'status',
           'createdAt', 'updatedAt'
         ]);
-      // Only staff approve/reject. Owners cannot self-approve.
-      allow update: if isStaff();
-      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+      allow update: if staffReview();
+      allow delete: if isAdmin();
     }
 
     // ---------- Companies ----------
     match /companies/{companyId} {
       allow get, list: if canReadListing(resource.data);
-      // Admin may create/update the official Al-Islam MD company listing.
       allow create, update: if isAdmin() && companyId == 'al-islam-md'
-        && request.resource.data.status == 'approved';
-      allow create: if pendingSubmission(request.resource.data)
+        && request.resource.data.status == 'approved'
+        && httpsOrEmpty(request.resource.data, 'website');
+      allow create: if companyId != 'al-islam-md'
+        && pendingSubmission(request.resource.data)
         && validCompanyChoices(request.resource.data)
+        && reqStr(request.resource.data, 'name', 160)
+        && str(request.resource.data, 'category', 80)
+        && str(request.resource.data, 'location', 160)
+        && httpsOrEmpty(request.resource.data, 'website')
+        && str(request.resource.data, 'about', 5000)
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'about', 'benefits',
           'hiringStatus', 'paysEmployees',
           'ownerUid', 'status', 'createdAt', 'updatedAt'
         ]);
-      // Owners may edit their own company (approved stays approved/public,
-      // pending stays pending). They cannot change owner, status, creation
-      // time, or review fields, and hiring/pay choices must stay valid.
-      allow update: if signedIn() && resource.data.ownerUid == uid()
+      // Owner edit: minor edits stay approved; sensitive edits
+      // (name/website/about/hiring/pays) must go back to pending.
+      // Owner can never move pending/rejected -> approved.
+      allow update: if hasApprovedProfile()
+        && resource.data.ownerUid == uid()
         && validBenefits(request.resource.data)
         && validCompanyChoices(request.resource.data)
+        && reqStr(request.resource.data, 'name', 160)
+        && str(request.resource.data, 'category', 80)
+        && str(request.resource.data, 'location', 160)
+        && httpsOrEmpty(request.resource.data, 'website')
+        && str(request.resource.data, 'about', 5000)
+        && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'about', 'benefits',
           'hiringStatus', 'paysEmployees',
@@ -150,43 +214,66 @@ service cloud.firestore {
           'reviewedBy', 'reviewedAt'
         ])
         && !request.resource.data.diff(resource.data).affectedKeys()
-             .hasAny(['ownerUid', 'status', 'createdAt', 'reviewedBy', 'reviewedAt']);
-      allow update: if isStaff();
-      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+             .hasAny(['ownerUid', 'createdAt', 'reviewedBy', 'reviewedAt'])
+        && (
+          (resource.data.status == 'approved'
+            && request.resource.data.status == 'approved'
+            && request.resource.data.name == resource.data.get('name', '')
+            && request.resource.data.website == resource.data.get('website', '')
+            && request.resource.data.about == resource.data.get('about', '')
+            && request.resource.data.hiringStatus == resource.data.get('hiringStatus', '')
+            && request.resource.data.paysEmployees == resource.data.get('paysEmployees', ''))
+          || (resource.data.status == 'approved'
+              && request.resource.data.status == 'pending')
+          || (resource.data.status == 'pending'
+              && request.resource.data.status == 'pending')
+          || (resource.data.status == 'rejected'
+              && request.resource.data.status == 'pending')
+        );
+      allow update: if staffReview();
+      allow delete: if isAdmin();
     }
 
     // ---------- Directory ----------
     match /directory/{listingId} {
       allow get, list: if canReadListing(resource.data);
-      // Admin may create/update the official Al-Islam MD directory listing.
       allow create, update: if isAdmin() && listingId == 'al-islam-md'
-        && request.resource.data.status == 'approved';
-      allow create: if pendingSubmission(request.resource.data)
+        && request.resource.data.status == 'approved'
+        && httpsOrEmpty(request.resource.data, 'link');
+      allow create: if listingId != 'al-islam-md'
+        && pendingSubmission(request.resource.data)
+        && reqStr(request.resource.data, 'name', 160)
+        && str(request.resource.data, 'category', 80)
+        && str(request.resource.data, 'location', 160)
+        && httpsOrEmpty(request.resource.data, 'link')
+        && str(request.resource.data, 'description', 5000)
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'link', 'description',
           'ownerUid', 'status', 'createdAt', 'updatedAt'
         ]);
-      allow update: if isStaff();
-      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+      allow update: if staffReview();
+      allow delete: if isAdmin();
     }
 
     // ---------- Events & courses ----------
     match /events/{eventId} {
       allow get, list: if canReadListing(resource.data);
       allow create: if pendingSubmission(request.resource.data)
+        && reqStr(request.resource.data, 'title', 160)
+        && str(request.resource.data, 'when', 160)
+        && str(request.resource.data, 'where', 160)
+        && str(request.resource.data, 'price', 80)
+        && httpsOrEmpty(request.resource.data, 'link')
+        && str(request.resource.data, 'description', 5000)
         && request.resource.data.keys().hasOnly([
           'title', 'when', 'where', 'price', 'link', 'description',
           'ownerUid', 'status', 'createdAt', 'updatedAt'
         ]);
-      allow update: if isStaff();
-      allow delete: if isStaff() || (signedIn() && resource.data.ownerUid == uid());
+      allow update: if staffReview();
+      allow delete: if isAdmin();
     }
 
     // ---------- Official site listings (Al-Islam MD) ----------
-    // Single editable document: siteListings/al-islam-md holds the
-    // Al-Islam MD company + directory + offers shown across the site.
-    // Public reads it only when approved; only admin writes it, and
-    // admin edits go public immediately. Employees cannot edit it.
     match /siteListings/{listingId} {
       allow get: if resource.data.status == 'approved' || isAdmin();
       allow list: if isAdmin();
@@ -194,6 +281,14 @@ service cloud.firestore {
         && listingId == 'al-islam-md'
         && request.resource.data.status == 'approved'
         && validCompanyChoices(request.resource.data)
+        && validBenefits(request.resource.data)
+        && reqStr(request.resource.data, 'name', 160)
+        && httpsOrEmpty(request.resource.data, 'website')
+        && httpsOrEmpty(request.resource.data, 'directoryLink')
+        && str(request.resource.data, 'about', 5000)
+        && request.resource.data.offers is list
+        && request.resource.data.offers.size() <= 30
+        && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'contactEmail', 'about',
           'benefits', 'hiringStatus', 'paysEmployees',
@@ -203,35 +298,43 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ---------- Applications ----------
+    // ---------- Applications (owner + admin only) ----------
     match /applications/{applicationId} {
-      allow get, list: if isStaff()
+      allow get, list: if isAdmin()
         || (signedIn() && resource.data.applicantUid == uid());
-      allow create: if signedIn()
+      allow create: if hasApprovedProfile()
         && request.resource.data.applicantUid == uid()
         && request.resource.data.status == 'pending'
+        && reqStr(request.resource.data, 'jobId', 200)
+        && str(request.resource.data, 'jobTitle', 200)
+        && str(request.resource.data, 'name', 120)
+        && str(request.resource.data, 'email', 200)
+        && str(request.resource.data, 'message', 5000)
+        && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly([
           'jobId', 'jobTitle', 'applicantUid', 'name', 'email',
           'message', 'status', 'createdAt'
         ]);
-      allow update: if isStaff();
-      allow delete: if isStaff() || (signedIn() && resource.data.applicantUid == uid());
+      allow update, delete: if isAdmin()
+        || (signedIn() && resource.data.applicantUid == uid());
     }
 
-    // ---------- Job alerts ----------
+    // ---------- Job alerts (owner + admin only) ----------
     match /jobAlerts/{alertId} {
-      allow get, list: if isStaff()
+      allow get, list: if isAdmin()
         || (signedIn() && resource.data.ownerUid == uid());
-      allow create: if signedIn()
+      allow create: if hasApprovedProfile()
         && request.resource.data.ownerUid == uid()
+        && str(request.resource.data, 'email', 200)
+        && str(request.resource.data, 'keywords', 500)
+        && request.resource.data.createdAt == request.time
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'email', 'keywords', 'status', 'createdAt'
         ]);
-      allow update, delete: if isStaff()
+      allow update, delete: if isAdmin()
         || (signedIn() && resource.data.ownerUid == uid());
     }
 
-    // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
     }

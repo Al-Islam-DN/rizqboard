@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RizqBoard — Halal jobs, Muslim businesses, and barakah">
 <meta name="twitter:description" content="Prayer-friendly jobs, Muslim companies, a business directory, events, and courses. By Al-Islam MD.">
-<link rel="stylesheet" href="styles.css?v=2026.12.11.9">
+<link rel="stylesheet" href="styles.css?v=2026.12.11.10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052e22'/%3E%3Cpath d='M20 50V14h16v8H28v6h8v8h-8v14zM36 14h8v14h-8zM34 36l10 14h-10l-8-14z' fill='%23d4af37'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -82,8 +82,8 @@
         <li>Developing Webskill Course $50</li>
       </ul>
       <div id="featuredCompanyBadges" class="company-badges"></div>
-      <a class="btn btn-gold" id="featuredWebsite" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener">Visit Al-Islam MD</a>
-      <button class="btn btn-outline-light edit-listing-btn" type="button" data-edit-alislam hidden>Edit Al-Islam MD listing</button>
+      <a class="btn btn-gold" id="featuredWebsite" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Visit Al-Islam MD</a>
+      <button class="btn btn-emerald edit-listing-btn" type="button" data-edit-alislam hidden>Edit Al-Islam MD listing</button>
     </aside>
   </div>
   <div class="wrap stats" aria-label="Platform statistics">
@@ -145,6 +145,7 @@
     <button class="btn btn-gold edit-listing-btn" type="button" data-edit-alislam hidden>Edit Al-Islam MD listing</button>
     <form class="filters compact" aria-label="Company filters">
       <label class="toggle"><input type="checkbox" id="hiringOnly"> Hiring only</label>
+      <label class="toggle"><input type="checkbox" id="paysOnly"> Pays employees only</label>
     </form>
     <p id="companyResultCount" class="result-count" aria-live="polite"></p>
     <div id="companyList" class="card-grid"></div>
@@ -314,9 +315,9 @@
       <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/post-job">Post a Job</a>
     </nav>
     <div>
-      <p>Made by <a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener">Al-Islam MD</a></p>
+      <p>Made by <a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Al-Islam MD</a></p>
       <p><button class="footer-tour-btn" id="footerTourBtn" type="button">Take the Tour</button></p>
-      <p>Free Quran website: <a href="https://al-quran-al-ghani.vercel.app" target="_blank" rel="noopener">Al-Quran Al Ghani</a></p>
+      <p>Free Quran website: <a href="https://al-quran-al-ghani.vercel.app" target="_blank" rel="noopener noreferrer">Al-Quran Al Ghani</a></p>
     </div>
   </div>
 </footer>
@@ -364,7 +365,7 @@
   <div class="modal edit-modal" role="dialog" aria-modal="true" aria-labelledby="editCompanyTitle">
     <button class="modal-close" id="editCompanyClose" aria-label="Close edit my company">×</button>
     <h3 id="editCompanyTitle">Edit my company</h3>
-    <p class="section-copy">Only the company owner can edit this listing. Approved companies stay approved and public after saving; pending companies stay pending for review.</p>
+    <p class="section-copy">Only the company owner can edit this listing. Minor edits (category, location, benefits) stay public. Changing name, website, about, hiring, or pay sends an approved company back to review and hides it until approved again.</p>
     <form id="editCompanyForm" class="panel-form" style="box-shadow:none">
       <label>Company name <input name="name" required></label>
       <label>Category <input name="category" required></label>
@@ -407,6 +408,7 @@
       <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
       <button class="btn btn-gold" type="submit">Regular sign in</button>
       <button class="btn btn-emerald" type="button" data-google="regular">Continue with Google</button>
+      <button class="auth-link-btn" type="button" data-reset-password="panel-regular">Forgot password?</button>
     </form>
 
     <form id="panel-employee" class="panel-form auth-panel" role="tabpanel" aria-labelledby="tab-employee" hidden>
@@ -415,6 +417,7 @@
       <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
       <button class="btn btn-gold" type="submit">Employee sign in</button>
       <button class="btn btn-emerald" type="button" data-google="employee">Continue with Google</button>
+      <button class="auth-link-btn" type="button" data-reset-password="panel-employee">Forgot password?</button>
     </form>
 
     <form id="panel-create" class="panel-form auth-panel" role="tabpanel" aria-labelledby="tab-create" hidden>
@@ -432,18 +435,20 @@
       <p class="section-copy">Founder is owner-only and is not a public signup choice. Your account is ready right away. Business listings you submit are reviewed before going public.</p>
       <button class="btn btn-gold" type="submit">Create account</button>
       <button class="btn btn-emerald" type="button" data-google="create">Continue with Google</button>
+      <p class="section-copy">After creating your account we email a verification link. Your account works right away; verification helps keep RizqBoard safe.</p>
     </form>
     <p class="form-msg" id="authMsg" aria-live="polite"></p>
   </div>
 </div>
 
-<a class="made-by-badge" id="madeByBadge" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener" aria-label="Made By Al-Islam MD — visit Al-Islam MD website">
+<a class="made-by-badge" id="madeByBadge" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer" aria-label="Made By Al-Islam MD — visit Al-Islam MD website">
   <span class="made-by-mark" aria-hidden="true">☪</span>
   <span class="made-by-text">Made By Al-Islam MD</span>
 </a>
 <div class="tour-layer" id="tourLayer" hidden>
   <div class="tour-card" role="dialog" aria-modal="false" aria-labelledby="tourTitle" aria-describedby="tourBody">
     <p class="tour-progress" id="tourProgress"></p>
+    <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
     <h3 id="tourTitle"></h3>
     <p id="tourBody"></p>
     <div class="tour-actions">
@@ -453,6 +458,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=2026.12.11.9"></script>
+<script type="module" src="app.js?v=2026.12.11.10"></script>
 </body>
 </html>
