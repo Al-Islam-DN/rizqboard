@@ -75,7 +75,7 @@ service cloud.firestore {
           'name', 'email', 'accountType', 'role', 'status',
           'savedJobIds', 'createdAt', 'updatedAt'
         ])
-        && request.resource.data.accountType in ['Job seeker', 'Employer', 'Business', 'Student'];
+        && request.resource.data.accountType in ['Job seeker', 'Founder', 'Employer', 'Business', 'Student'];
 
       // Owners may edit their own profile but never role/status.
       // Admins may change anything (including promoting employees).
@@ -85,6 +85,7 @@ service cloud.firestore {
       // only status + updatedAt, role unchanged.
       allow update: if isAdmin()
         || (signedIn() && uid() == userId
+            && request.resource.data.accountType in ['Job seeker', 'Founder', 'Employer', 'Business', 'Student']
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status']))
         || (signedIn() && uid() == userId
             && resource.data.role == 'regular'

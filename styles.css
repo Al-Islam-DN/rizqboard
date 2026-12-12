@@ -155,3 +155,21 @@ button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 .made-by-badge:hover,.made-by-badge:focus-visible,.made-by-badge:focus-within,.made-by-badge:active{max-width:16rem;gap:.5rem;padding-right:1rem}
 .made-by-badge:hover .made-by-text,.made-by-badge:focus-visible .made-by-text,.made-by-badge:focus-within .made-by-text,.made-by-badge:active .made-by-text{opacity:1;transform:translateX(0)}
 @media (prefers-reduced-motion:reduce){.made-by-badge,.made-by-text{transition:none}}
+
+/* Founder account type + Guided Tour (v7) */
+.badge.account-type{background:var(--gold);color:#1c1602}
+.account-type-label{display:inline-flex;align-items:center;gap:.45rem;margin:.35rem .6rem .35rem 0;font-weight:800}
+.account-type-label select{width:auto;margin:0;padding:.35rem .6rem;border-radius:999px}
+.footer-tour-btn{background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:.45rem .9rem;font-weight:800;cursor:pointer}
+.footer-tour-btn:hover{background:rgba(212,175,55,.15)}
+.tour-layer{position:fixed;inset:0;z-index:70;pointer-events:none}
+.tour-layer[hidden]{display:none}
+.tour-card{pointer-events:auto;position:absolute;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(430px,calc(100vw - 2rem));background:#fff;color:var(--ink);border:2px solid var(--gold);border-top:8px solid var(--emerald-800);border-radius:var(--radius);box-shadow:0 18px 44px rgba(3,36,26,.35);padding:1.1rem 1.2rem}
+.tour-card h3{margin:.15rem 0 .4rem;color:var(--emerald-900);font-size:1.25rem}
+.tour-card p{margin:.3rem 0;color:var(--muted)}
+.tour-progress{font-size:.78rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-dark)!important}
+.tour-actions{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.8rem}
+.tour-skip{background:transparent;border:0;color:var(--muted);font-weight:800;cursor:pointer;text-decoration:underline}
+.tour-highlight{outline:4px solid var(--gold)!important;outline-offset:4px;border-radius:10px;box-shadow:0 0 0 8px rgba(212,175,55,.28)!important;position:relative;z-index:65}
+@media(max-width:520px){.tour-card{bottom:.7rem;padding:1rem}.account-type-label{display:flex;flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce){.tour-card{transition:none}}

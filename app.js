@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.6";
+import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.7";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -73,6 +73,7 @@ let approvedEvents = [];
 let mySubmissions = [];
 let saved = new Set(store.get("uw_saved", []));
 
+const ACCOUNT_TYPES = ["Job seeker", "Founder", "Employer", "Business", "Student"];
 const isStaff = () => Boolean(profile && ["employee", "admin"].includes(profile.role) && profile.status === "approved");
 const isAdmin = () => Boolean(profile && profile.role === "admin" && profile.status === "approved");
 function renderEditButtons() { $$("[data-edit-alislam]").forEach(b => { b.hidden = !isAdmin(); }); }
@@ -287,8 +288,16 @@ function renderAccount() {
     : profile.role === "employee" && profile.status === "approved" ? "Employee"
     : "Approved account";
   banner.hidden = false;
+  const accountType = ACCOUNT_TYPES.includes(profile?.accountType) ? profile.accountType : "Job seeker";
   banner.innerHTML = `<strong>Assalamu alaikum${profile?.name ? ", " + esc(profile.name) : ""}.</strong>
     Account status: <span class="badge approved">${esc(label)}</span>
+    Account type: <span class="badge account-type">${esc(accountType)}</span>
+    <label class="account-type-label">Change account type
+      <select id="accountTypeSelect" aria-label="Change account type">
+        ${ACCOUNT_TYPES.map(t => `<option ${t === accountType ? "selected" : ""}>${esc(t)}</option>`).join("")}
+      </select>
+    </label>
+    <span class="form-msg" id="accountTypeMsg" aria-live="polite"></span>
     Business listings you submit are reviewed before going public.
     ${isStaff() ? `<a href="#/review">Open review queue</a>` : ""}`;
 }
@@ -352,7 +361,7 @@ async function ensureProfile(user, extra = {}) {
     await fb.fs.setDoc(ref, {
       name: extra.name || user.displayName || "",
       email: user.email || "",
-      accountType: extra.accountType || "Job seeker",
+      accountType: ACCOUNT_TYPES.includes(extra.accountType) ? extra.accountType : "Job seeker",
       role: "regular",
       status: "approved",
       savedJobIds: [],
@@ -414,6 +423,7 @@ async function loadMySubmissions() {
 
 /* ---------------- Auth UI ---------------- */
 function openAuth(tab = "regular") {
+  if (!$("#tourLayer").hidden) endTour();
   $("#authModal").hidden = false;
   switchAuthTab(tab);
   if (!configured) setAuthMessage("Accounts are being set up. Firebase is not connected yet.");
@@ -752,7 +762,7 @@ $("#jobList").addEventListener("click", e => {
 });
 $("#modalClose").addEventListener("click", closeModal);
 $("#jobModal").addEventListener("click", e => { if (e.target.id === "jobModal") closeModal(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closeAuth(); closeEditListing(); closeEditCompany(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closeAuth(); closeEditListing(); closeEditCompany(); if (!$("#tourLayer").hidden) endTour(); } });
 
 ["dirSearch", "dirCategory"].forEach(id => {
   $("#" + id).addEventListener("input", renderDirectory);
@@ -834,9 +844,109 @@ $("#editCompanyClose").addEventListener("click", closeEditCompany);
 $("#editCompanyModal").addEventListener("click", e => { if (e.target.id === "editCompanyModal") closeEditCompany(); });
 $("#editCompanyForm").addEventListener("submit", e => { e.preventDefault(); saveEditCompany(e.target); });
 
+
+/* ---------------- Account type ---------------- */
+document.addEventListener("change", async e => {
+  if (e.target.id !== "accountTypeSelect" || !currentUser || !fb) return;
+  const nextType = e.target.value;
+  const msg = $("#accountTypeMsg");
+  if (!ACCOUNT_TYPES.includes(nextType)) return;
+  e.target.disabled = true;
+  if (msg) msg.textContent = "Saving…";
+  try {
+    await fb.fs.updateDoc(fb.fs.doc(fb.db, "users", currentUser.uid), {
+      accountType: nextType, updatedAt: fb.fs.serverTimestamp()
+    });
+    if (profile) profile.accountType = nextType;
+    renderAccount();
+    const done = $("#accountTypeMsg");
+    if (done) done.textContent = `Account type saved: ${nextType}.`;
+  } catch (err) {
+    if (msg) msg.textContent = friendlyError(err);
+    renderAccount();
+  }
+});
+
+/* ---------------- Guided Tour ---------------- */
+const TOUR_STEPS = [
+  { route: "home", selector: "#mainNav", title: "Assalamu alaikum, welcome to RizqBoard", body: "Every option has its own page on top: Home, Jobs, Companies, Directory, Events & Courses, Products & Deals, and Post a Job." },
+  { route: "jobs", selector: "#jobFilters", title: "Find prayer-friendly jobs", body: "Search approved jobs and filter by Jumu'ah time, prayer breaks, Eid off, and halal workplace. Save jobs you like." },
+  { route: "companies", selector: "#hiringOnly", title: "Companies: hiring and pay", body: "Company cards show Hiring / Not hiring and Pays employees / Does not pay employees badges. Tick Hiring only to see companies that are hiring." },
+  { route: "directory", selector: "#directoryList", title: "Business directory", body: "Find approved masjids, madrasahs, schools, shops, developers, and services for the Ummah." },
+  { route: "products", selector: "#dealList", title: "Products & Deals", body: "Real offers from Al-Islam MD, like business websites, school and madrasah websites, and the Developing Webskill Course." },
+  { route: "post-job", selector: "#postJobForm", title: "Post a job or listing", body: "Submit a job, company, directory listing, or event. Business listings are reviewed by Al-Islam MD before they go public." },
+  { route: "home", selector: "#signInBtn", fallback: "#signOutBtn", title: "Accounts are instant", body: "Use Regular sign in or Create account — no approval needed. Employee sign in is only for approved Al-Islam MD employees and admins." },
+  { route: "review", selector: "#reviewNav", staffOnly: true, title: "Review Queue", body: "Employees and admins approve or reject pending business listings here. Approved listings become public." },
+  { route: "home", selector: "#madeByBadge", title: "Made By Al-Islam MD", body: "Hover or tap this small badge and it opens to say Made By Al-Islam MD. Jazakumullah khair for visiting RizqBoard!" }
+];
+let tourIndex = -1;
+let tourHighlighted = null;
+function tourTarget(step) {
+  if (step.staffOnly && !isStaff()) return null;
+  const el = document.querySelector(step.selector) || (step.fallback ? document.querySelector(step.fallback) : null);
+  if (!el || el.hidden) return null;
+  const style = getComputedStyle(el);
+  if (style.display === "none" || style.visibility === "hidden") return null;
+  return el;
+}
+function clearTourHighlight() {
+  tourHighlighted?.classList.remove("tour-highlight");
+  tourHighlighted = null;
+}
+function endTour() {
+  clearTourHighlight();
+  $("#tourLayer").hidden = true;
+  tourIndex = -1;
+  try { localStorage.setItem("rizqboard_tour_seen", "1"); } catch {}
+}
+function showTourStep(index, direction = 1) {
+  let i = index;
+  while (i >= 0 && i < TOUR_STEPS.length) {
+    const step = TOUR_STEPS[i];
+    if (step.staffOnly && !isStaff()) { i += direction; continue; }
+    tourIndex = i;
+    const needsNav = currentRoute() !== step.route;
+    if (needsNav) location.hash = `#/${step.route}`;
+    setTimeout(() => {
+      if (tourIndex !== i) return;
+      const el = tourTarget(step);
+      if (!el) { showTourStep(i + direction, direction); return; }
+      clearTourHighlight();
+      tourHighlighted = el;
+      el.classList.add("tour-highlight");
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("#tourProgress").textContent = `Step ${i + 1} of ${TOUR_STEPS.length}`;
+      $("#tourTitle").textContent = step.title;
+      $("#tourBody").textContent = step.body;
+      $("#tourBack").disabled = i === 0;
+      $("#tourNext").textContent = i === TOUR_STEPS.length - 1 ? "Finish" : "Next";
+      $("#tourLayer").hidden = false;
+      $("#tourNext").focus({ preventScroll: true });
+    }, needsNav ? 300 : 60);
+    return;
+  }
+  endTour();
+}
+function startTour() {
+  if (!$("#authModal").hidden) closeAuth();
+  $("#mainNav").classList.remove("open");
+  showTourStep(0, 1);
+}
+$("#tourBtn")?.addEventListener("click", startTour);
+$("#footerTourBtn")?.addEventListener("click", startTour);
+$("#tourNext").addEventListener("click", () => showTourStep(tourIndex + 1, 1));
+$("#tourBack").addEventListener("click", () => showTourStep(tourIndex - 1, -1));
+$("#tourSkip").addEventListener("click", endTour);
+function maybeFirstTour() {
+  let seen = false;
+  try { seen = localStorage.getItem("rizqboard_tour_seen") === "1"; } catch {}
+  if (seen) return;
+  setTimeout(() => { if ($("#authModal").hidden) startTour(); }, 900);
+}
+
 /* ---------------- Init ---------------- */
 renderJobs(); renderListing(); renderEvents();
-renderAccount(); updateStats(); showPage();
+renderAccount(); updateStats(); showPage(); maybeFirstTour();
 initFirebase().catch(err => {
   console.warn("RizqBoard Firebase init failed", err);
   $("#setupBanner").hidden = false;

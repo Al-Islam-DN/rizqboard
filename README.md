@@ -20,7 +20,7 @@ python3 -m http.server 8000
 
 ## What's inside
 
-- **Real accounts (Firebase Auth + Firestore)** — Regular sign in, Employee sign in, and Create account (Job seeker / Employer / Business / Student), email/password plus Google.
+- **Real accounts (Firebase Auth + Firestore)** — Regular sign in, Employee sign in, and Create account (Job seeker / Founder / Employer / Business / Student; signed-in users can change account type in the account banner, including to Founder, without changing role/status), email/password plus Google.
 - **Business listings reviewed before public** — account creation, regular sign-in, and Google sign-in need no approval; new accounts start `approved`. Jobs, companies, directory listings, and events start `pending`. Only `approved` business listings are shown publicly. Approved employees/admins get a Review Queue for pending business listings only.
 - **Employee sign in** — same Firebase login, but the account must have `role` employee/admin and `status` approved, otherwise it is signed back out with an explanation.
 - **Jobs board** — approved jobs only, prayer-friendly benefit filters (Jumu'ah time, Prayer breaks, Eid off, Halal workplace), search, sort, save jobs to your account, apply with profile name/email/message.
@@ -104,3 +104,5 @@ Top navigation is always visible, like a business website. Each option is its ow
 - **Rules change to publish:** replace Firestore rules with the updated `firestore.rules` in this folder. It adds `siteListings` (public read approved only, admin-only write of `al-islam-md`) and allows admin create/update of `companies/al-islam-md` and `directory/al-islam-md` as approved. Accounts stay instant; other business listings stay pending until staff approval.
 
 - **Rules change to publish (v6):** updated `firestore.rules` requires valid hiringStatus/paysEmployees on company create and on Al-Islam MD siteListing save, and allows company owners to update only their own company without changing ownerUid/status/createdAt/review fields.
+
+- **Guided Tour (v7):** first visit shows a one-time tour (`rizqboard_tour_seen` in localStorage) with Next/Back/Skip and highlighted targets; replay anytime with the header/footer Tour button.

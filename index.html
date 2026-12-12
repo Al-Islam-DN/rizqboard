@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RizqBoard — Halal jobs, Muslim businesses, and barakah">
 <meta name="twitter:description" content="Prayer-friendly jobs, Muslim companies, a business directory, events, and courses. By Al-Islam MD.">
-<link rel="stylesheet" href="styles.css?v=2026.12.11.6">
+<link rel="stylesheet" href="styles.css?v=2026.12.11.7">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052e22'/%3E%3Cpath d='M20 50V14h16v8H28v6h8v8h-8v14zM36 14h8v14h-8zM34 36l10 14h-10l-8-14z' fill='%23d4af37'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -35,6 +35,7 @@
       <a href="#/events" data-route-link="events">Events &amp; Courses</a>
       <a href="#/products" data-route-link="products">Products &amp; Deals</a>
       <a href="#/review" data-route-link="review" id="reviewNav" hidden>Review Queue</a>
+      <button class="nav-signin" id="tourBtn" type="button">Tour</button>
       <button class="nav-signin" id="signInBtn" type="button">Sign in</button>
       <button class="nav-signin" id="signOutBtn" type="button" hidden>Sign out</button>
       <a href="#/post-job" data-route-link="post-job" class="nav-cta">Post a Job</a>
@@ -314,6 +315,7 @@
     </nav>
     <div>
       <p>Made by <a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener">Al-Islam MD</a></p>
+      <p><button class="footer-tour-btn" id="footerTourBtn" type="button">Take the Tour</button></p>
       <p>Free Quran website: <a href="https://al-quran-al-ghani.vercel.app" target="_blank" rel="noopener">Al-Quran Al Ghani</a></p>
     </div>
   </div>
@@ -422,6 +424,7 @@
       <label>Account type
         <select name="accountType" required>
           <option>Job seeker</option>
+          <option>Founder</option>
           <option>Employer</option>
           <option>Business</option>
           <option>Student</option>
@@ -435,10 +438,22 @@
   </div>
 </div>
 
-<a class="made-by-badge" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener" aria-label="Made By Al-Islam MD — visit Al-Islam MD website">
+<a class="made-by-badge" id="madeByBadge" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener" aria-label="Made By Al-Islam MD — visit Al-Islam MD website">
   <span class="made-by-mark" aria-hidden="true">☪</span>
   <span class="made-by-text">Made By Al-Islam MD</span>
 </a>
-<script type="module" src="app.js?v=2026.12.11.6"></script>
+<div class="tour-layer" id="tourLayer" hidden>
+  <div class="tour-card" role="dialog" aria-modal="false" aria-labelledby="tourTitle" aria-describedby="tourBody">
+    <p class="tour-progress" id="tourProgress"></p>
+    <h3 id="tourTitle"></h3>
+    <p id="tourBody"></p>
+    <div class="tour-actions">
+      <button class="btn btn-emerald btn-small" type="button" id="tourBack">Back</button>
+      <button class="btn btn-gold btn-small" type="button" id="tourNext">Next</button>
+      <button class="tour-skip" type="button" id="tourSkip">Skip tour</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="app.js?v=2026.12.11.7"></script>
 </body>
 </html>
