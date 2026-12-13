@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RizqBoard — Halal jobs, Muslim businesses, and barakah">
 <meta name="twitter:description" content="Prayer-friendly jobs, Muslim companies, a business directory, events, and courses. By Al-Islam MD.">
-<link rel="stylesheet" href="styles.css?v=2026.12.12.12">
+<link rel="stylesheet" href="styles.css?v=2026.12.12.13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052e22'/%3E%3Cpath d='M20 50V14h16v8H28v6h8v8h-8v14zM36 14h8v14h-8zM34 36l10 14h-10l-8-14z' fill='%23d4af37'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -36,6 +36,7 @@
       <a href="#/events" data-route-link="events">Events &amp; Courses</a>
       <a href="#/products" data-route-link="products">Products &amp; Deals</a>
       <a href="#/messages" data-route-link="messages" id="messagesNav">Messages <span class="unread-badge" id="unreadBadge" hidden>0</span></a>
+      <a href="#/profile" data-route-link="profile" id="profileNav" hidden>Profile</a>
       <a href="#/review" data-route-link="review" id="reviewNav" hidden>Review Queue</a>
       <button class="nav-signin" id="tourBtn" type="button">Tour</button>
       <button class="nav-signin" id="signInBtn" type="button">Sign in</button>
@@ -332,6 +333,61 @@
   </div>
 </section>
 
+
+<section class="section page" data-page="profile" id="profile" hidden>
+  <div class="wrap">
+    <p class="eyebrow">Your dashboard</p><h2>Profile &amp; account</h2>
+    <p class="section-copy">Manage your public profile, saved jobs, listings, applications, alerts, messages, and account settings — all in one place.</p>
+    <p class="empty" id="profileGuard" hidden>Please sign in to manage your profile. <button class="btn btn-gold btn-small" type="button" data-open-auth>Sign in</button></p>
+    <div class="profile-layout" id="profileLayout" hidden>
+      <aside class="profile-sidebar glass-card">
+        <div class="avatar-initials" id="profileAvatar" aria-hidden="true">RB</div>
+        <h3 id="profileDisplayName">RizqBoard user</h3>
+        <p class="meta" id="profileHeadlineSide"></p>
+        <div id="profileBadges" class="company-badges"></div>
+        <div class="completeness"><div class="completeness-bar"><span id="profileCompletenessBar"></span></div><small id="profileCompletenessText">Profile 0% complete</small></div>
+        <nav class="profile-menu" aria-label="Profile sections">
+          <a href="#/profile">Overview</a><a href="#/messages">Messages <span class="unread-badge" id="profileUnread" hidden>0</span></a>
+          <a href="#/jobs">Saved jobs</a><a href="#/post-job">My listings</a><a href="#/companies">Companies</a>
+        </nav>
+        <button class="btn btn-emerald btn-small" type="button" id="profileSignOut">Sign out</button>
+      </aside>
+      <div class="profile-main">
+        <div class="profile-stats" id="profileStats"></div>
+        <form id="profileForm" class="panel-form glass-card">
+          <h3>Edit profile</h3>
+          <div class="form-grid">
+            <label>Full name <input name="name" maxlength="120" required></label>
+            <label>Account type <select name="accountType" id="profileAccountType"></select></label>
+            <label>Headline <input name="headline" maxlength="160" placeholder="Teacher · Web developer · Business owner"></label>
+            <label>Location <input name="location" maxlength="160" placeholder="Remote / City, State"></label>
+            <label>Website <input name="website" type="url" placeholder="https://…"></label>
+            <label>Skills (comma separated) <input name="skills" maxlength="500" placeholder="Teaching, Quran, Web design"></label>
+            <label>Contact email <input name="contactEmail" type="email" maxlength="200"></label>
+            <label>Phone <input name="phone" type="tel" maxlength="40"></label>
+          </div>
+          <label>Bio / about me <textarea name="bio" rows="5" maxlength="2000" placeholder="Assalamu alaikum, I…"></textarea></label>
+          <label class="inline"><input type="checkbox" name="publicProfile"> Show my public profile on listings</label>
+          <label class="inline"><input type="checkbox" name="showContactEmail"> Show contact email on public profile</label>
+          <label class="inline"><input type="checkbox" name="showPhone"> Show phone on public profile</label>
+          <button class="btn btn-gold" type="submit">Save profile</button>
+          <p class="form-msg" id="profileMsg" aria-live="polite"></p>
+        </form>
+        <article class="card glass-card"><h3>Public profile preview</h3><div id="publicProfilePreview"></div></article>
+        <article class="card glass-card"><h3>Saved jobs</h3><div id="profileSavedJobs" class="profile-list"></div></article>
+        <article class="card glass-card"><h3>My listings</h3><div id="profileListings" class="profile-list"></div></article>
+        <article class="card glass-card"><h3>My applications</h3><div id="profileApplications" class="profile-list"></div></article>
+        <article class="card glass-card"><h3>Job alerts</h3><div id="profileAlerts" class="profile-list"></div></article>
+        <article class="card glass-card"><h3>Account settings</h3><div id="accountSettings" class="profile-list"></div>
+          <div class="actions"><button class="btn btn-emerald btn-small" type="button" data-send-verification id="profileVerifyBtn">Send verification email</button>
+          <button class="btn btn-gold btn-small" type="button" id="profileResetPassword">Change password (email link)</button>
+          <a class="btn btn-emerald btn-small" href="#/messages">Open Messages</a></div>
+          <p class="form-msg" id="accountSettingsMsg" aria-live="polite"></p></article>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="section alt page" data-page="review" id="review" hidden>
   <div class="wrap">
     <p class="eyebrow dark">Employee / Admin only</p><h2>Review queue</h2>
@@ -364,6 +420,7 @@
       <details><summary>Who can use Employee sign in?</summary><p>Only approved Al-Islam MD employees and admins. Regular users should use Regular sign in.</p></details>
       <details><summary>How do I list my business?</summary><p>Create a free account (no approval needed), sign in, and submit your company or directory listing for review.</p></details>
       <details><summary>How do I message a business owner?</summary><p>Sign in, then tap “Message owner” on a company, job, directory listing, or “Message about website order” on a product. Replies appear in your Messages inbox inside RizqBoard — no email is sent.</p></details>
+      <details><summary>How do I manage my profile?</summary><p>Sign in and open Profile to edit your headline, bio, skills, location, website, contact visibility, saved jobs, listings, applications, alerts, and account settings.</p></details>
       <details><summary>Who built RizqBoard?</summary><p>Al-Islam MD, Muslim Developers — builders of Al-Quran Al Ghani and websites for the Ummah.</p></details>
     </div>
   </div>
@@ -385,7 +442,7 @@
       <p>Halal jobs, Muslim businesses, and barakah.</p>
     </div>
     <nav aria-label="Footer">
-      <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/messages">Messages</a><a href="#/post-job">Post a Job</a>
+      <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/messages">Messages</a><a href="#/profile">Profile</a><a href="#/post-job">Post a Job</a>
     </nav>
     <div>
       <p>Made by <a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Al-Islam MD</a></p>
@@ -553,6 +610,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=2026.12.12.12"></script>
+<script type="module" src="app.js?v=2026.12.12.13"></script>
 </body>
 </html>

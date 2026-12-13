@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// RizqBoard Firestore security rules (v11).
+// RizqBoard Firestore security rules (v13).
 // (Legacy Firebase project ID ummahworks-al-islam-md is unchanged.)
 // Accounts are instant: regular sign-in and Google sign-in need no
 // approval. Business listings (jobs, companies, directory, events) are
@@ -13,6 +13,8 @@ rules_version = '2';
 // owner + admin only. Approved-company sensitive edits go back to
 // pending review. Links must be https:// or empty.
 // Public sees APPROVED business listings only.
+// V13: signed-in profile management (headline/bio/skills/visibility)
+// + publicProfiles (owner-written, public read, contact only if shown).
 // V11: rich profiles (ownerName/contactEmail/phone/story) and private
 // in-site messaging: conversations + messages, participants only,
 // sender is always the signed-in uid, no spoofing, length limits.
@@ -80,6 +82,18 @@ service cloud.firestore {
         && str(data, 'phone', 40)
         && str(data, 'story', 5000);
     }
+    function validUserProfileFields(data) {
+      return str(data, 'headline', 160)
+        && str(data, 'bio', 2000)
+        && str(data, 'location', 160)
+        && str(data, 'skills', 500)
+        && httpsOrEmpty(data, 'website')
+        && emailOrEmpty(data, 'contactEmail')
+        && str(data, 'phone', 40)
+        && (!('publicProfile' in data) || data.publicProfile is bool)
+        && (!('showContactEmail' in data) || data.showContactEmail is bool)
+        && (!('showPhone' in data) || data.showPhone is bool);
+    }
     function validBenefits(data) {
       return !('benefits' in data)
         || (data.benefits is list && data.benefits.size() <= 4
@@ -129,13 +143,14 @@ service cloud.firestore {
         && request.resource.data.status == 'approved'
         && request.resource.data.email == request.auth.token.email
         && str(request.resource.data, 'name', 120)
+        && validUserProfileFields(request.resource.data)
         && request.resource.data.savedJobIds is list
         && request.resource.data.savedJobIds.size() <= 200
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
           'name', 'email', 'accountType', 'role', 'status',
-          'savedJobIds', 'createdAt', 'updatedAt'
+          'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'createdAt', 'updatedAt'
         ])
         && validAccountType(request.resource.data);
 
@@ -143,16 +158,17 @@ service cloud.firestore {
             && request.resource.data.email == resource.data.email
             && request.resource.data.keys().hasOnly([
               'name', 'email', 'accountType', 'role', 'status',
-              'savedJobIds', 'createdAt', 'updatedAt'
+              'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'createdAt', 'updatedAt'
             ])
             && validAccountTypeAdmin(request.resource.data, userId))
         || (signedIn() && uid() == userId
             && validAccountType(request.resource.data)
             && request.resource.data.keys().hasOnly([
               'name', 'email', 'accountType', 'role', 'status',
-              'savedJobIds', 'createdAt', 'updatedAt'
+              'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'createdAt', 'updatedAt'
             ])
             && str(request.resource.data, 'name', 120)
+            && validUserProfileFields(request.resource.data)
             && request.resource.data.savedJobIds is list
             && request.resource.data.savedJobIds.size() <= 200
             && !request.resource.data.diff(resource.data).affectedKeys()
@@ -433,6 +449,32 @@ service cloud.firestore {
           ]);
         allow update, delete: if false;
       }
+    }
+
+    // ---------- Public profiles (owner-written, public read) ----------
+    match /publicProfiles/{userId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if hasApprovedProfile()
+        && uid() == userId
+        && request.resource.data.ownerUid == uid()
+        && str(request.resource.data, 'name', 120)
+        && str(request.resource.data, 'headline', 160)
+        && str(request.resource.data, 'bio', 2000)
+        && str(request.resource.data, 'location', 160)
+        && str(request.resource.data, 'skills', 500)
+        && httpsOrEmpty(request.resource.data, 'website')
+        && emailOrEmpty(request.resource.data, 'contactEmail')
+        && str(request.resource.data, 'phone', 40)
+        && request.resource.data.accountType in
+             ['Job seeker', 'Employer', 'Business', 'Student', 'Founder']
+        && !(request.resource.data.accountType == 'Founder' && !isFounderAuth())
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'name', 'headline', 'bio', 'location', 'skills', 'website',
+          'accountType', 'contactEmail', 'phone', 'ownerUid', 'updatedAt'
+        ]);
+      allow delete: if signedIn() && uid() == userId;
     }
 
     match /{document=**} {

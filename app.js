@@ -87,6 +87,8 @@ let approvedCompanies = [];
 let approvedDirectory = [];
 let approvedEvents = [];
 let mySubmissions = [];
+let myApplications = [];
+let myJobAlerts = [];
 let conversations = [];
 let activeConversationId = null;
 let unsubConversations = null;
@@ -130,6 +132,8 @@ const messageBtn = (item, label = "Message owner") => {
   if (currentUser && to === currentUser.uid) return `<span class="badge approved">Your listing</span>`;
   return `<button class="btn btn-emerald btn-small" type="button" data-message data-to="${esc(to)}" data-context-type="${esc(item._ctxType || "company")}" data-context-id="${esc(item.id || "")}" data-context-title="${esc(item._ctxTitle || item.name || item.title || "")}" data-recipient-name="${esc(item.ownerName || item.name || item.company || "Business owner")}">${esc(label)}</button>`;
 };
+const ownerProfileBtn = item => item && item.ownerUid ? `<button class="btn btn-gold btn-small" type="button" data-owner-profile="${esc(item.ownerUid)}" data-owner-name="${esc(item.ownerName || item.name || item.company || "Owner")}">Owner profile</button>` : "";
+const initials = name => String(name || "RizqBoard user").trim().split(/\s+/).slice(0,2).map(x=>x[0]?.toUpperCase()||"").join("") || "RB";
 const tsValue = v => v?.toMillis ? v.toMillis() : (v?.seconds ? v.seconds * 1000 : Date.parse(v || 0) || 0);
 
 function setAuthMessage(msg) { $("#authMsg").textContent = msg || ""; }
@@ -190,7 +194,7 @@ function renderJobs() {
       <div class="actions">
         <button class="btn btn-gold btn-small" data-apply="${esc(j.id)}">View &amp; Apply</button>
         <button class="btn btn-emerald btn-small" data-save="${esc(j.id)}" aria-pressed="${saved.has(j.id)}">${saved.has(j.id) ? "Saved" : "Save"}</button>
-        ${messageBtn({ ...j, _ctxType: "job", _ctxTitle: j.title })}
+        ${messageBtn({ ...j, _ctxType: "job", _ctxTitle: j.title })} ${ownerProfileBtn(j)}
       </div>
     </article>`).join("");
   updateStats();
@@ -261,7 +265,7 @@ function renderCompanies() {
         ${extLink(c.website, "Visit website")}
         ${c.id === "al-islam-md" ? `<a class="btn btn-emerald btn-small" href="https://business-1-phi.vercel.app" target="_blank" rel="noopener noreferrer">Main site</a>` : ""}
         <button class="btn btn-gold btn-small" type="button" data-view-company="${esc(c.id)}">View profile</button>
-        ${messageBtn({ ...c, _ctxType: "company", _ctxTitle: c.name })}
+        ${messageBtn({ ...c, _ctxType: "company", _ctxTitle: c.name })} ${ownerProfileBtn(c)}
         ${isOwnCompany(c) ? `<button class="btn btn-emerald btn-small" type="button" data-edit-company="${esc(c.id)}">Edit my company</button>` : ""}
       </div>
     </article>`).join("");
@@ -299,7 +303,7 @@ function renderDirectory() {
     ${contactLine(d) ? `<p class="meta">${esc(contactLine(d))}</p>` : ""}
     <p>${esc(d.description)}</p>
     ${d.story ? `<p><strong>Our story:</strong> ${esc(String(d.story).slice(0, 220))}${String(d.story).length > 220 ? "…" : ""}</p>` : ""}
-    <div class="actions">${extLink(d.link, "Visit")}${messageBtn({ ...d, _ctxType: "directory", _ctxTitle: d.name })}</div></article>`).join("");
+    <div class="actions">${extLink(d.link, "Visit")}${messageBtn({ ...d, _ctxType: "directory", _ctxTitle: d.name })} ${ownerProfileBtn(d)}</div></article>`).join("");
   updateStats();
 }
 
@@ -333,10 +337,11 @@ function renderAccount() {
   $("#signInBtn").hidden = Boolean(currentUser);
   $("#signOutBtn").hidden = !currentUser;
   $("#reviewNav").hidden = !isStaff();
+  const pn=$("#profileNav"); if(pn) pn.hidden = !currentUser;
   $("#reviewGuard").hidden = isStaff();
   $("#refreshReview").hidden = !isStaff();
   renderEditButtons();
-  if (!currentUser) { banner.hidden = true; banner.textContent = ""; return; }
+  if (!currentUser) { banner.hidden = true; banner.textContent = ""; renderProfile(); return; }
   const label = !profile ? "Account loading…"
     : profile.role === "admin" && profile.status === "approved" ? "Admin"
     : profile.role === "employee" && profile.status === "approved" ? "Employee"
@@ -354,7 +359,8 @@ function renderAccount() {
     <span class="form-msg" id="accountTypeMsg" aria-live="polite"></span>
     ${currentUser && !currentUser.emailVerified ? `<button class="btn btn-emerald btn-small" type="button" data-send-verification>Send verification email</button>` : ""}
     <span class="account-note">Business listings you submit are reviewed before going public.</span>
-    ${isStaff() ? `<a href="#/review">Open review queue</a>` : ""}`;
+    ${isStaff() ? `<a href="#/review">Open review queue</a>` : ""} <a href="#/profile">Manage profile</a>`;
+  renderProfile();
 }
 
 /* ---------------- Firebase ---------------- */
@@ -400,12 +406,12 @@ async function initFirebase() {
       await loadProfile(user.uid);
       saved = new Set(profile?.savedJobIds || store.get(savedKey(), []));
       store.set(savedKey(), [...saved]);
-      await loadMySubmissions();
+      await loadMySubmissions(); await loadMyApplicationsAlerts();
       subscribeConversations();
       if (isStaff()) await loadReviewQueue();
     } else {
       stopMessaging();
-      mySubmissions = [];
+      mySubmissions = []; myApplications=[]; myJobAlerts=[];
       saved = new Set();
       clearSavedStorage();
     }
@@ -783,7 +789,7 @@ async function toggleSaved(id) {
 /* ---------------- Separate pages (hash routes) ---------------- */
 const ROUTES = {
   "home": "Home", "jobs": "Jobs", "companies": "Companies", "directory": "Directory",
-  "events": "Events & Courses", "products": "Products & Deals", "post-job": "Post a Job", "review": "Review Queue", "messages": "Messages"
+  "events": "Events & Courses", "products": "Products & Deals", "post-job": "Post a Job", "review": "Review Queue", "messages": "Messages", "profile": "Profile"
 };
 function currentRoute() {
   const h = location.hash.replace(/^#\/?/, "").split("?")[0];
@@ -808,6 +814,7 @@ function showPage() {
   window.scrollTo({ top: 0 });
   if (route === "review" && isStaff()) loadReviewQueue();
   if (route === "messages") { renderAccount(); renderConversations(); }
+  if (route === "profile") { renderProfile(); if(currentUser&&fb){ loadMyApplicationsAlerts().then(renderProfile); loadMySubmissions().then(()=>{renderMySubmissions();renderProfile();}); } }
 }
 window.addEventListener("hashchange", showPage);
 
@@ -824,7 +831,7 @@ $("#signInBtn").addEventListener("click", () => openAuth("regular"));
 $("#heroSignInBtn")?.addEventListener("click", () => openAuth("create"));
 $("#signOutBtn").addEventListener("click", async () => {
   if (fb) await fb.authMod.signOut(fb.auth).catch(() => {});
-  stopMessaging(); currentUser = null; profile = null; mySubmissions = []; saved = new Set(); clearSavedStorage(); renderConversations();
+  stopMessaging(); currentUser = null; profile = null; mySubmissions = []; myApplications=[]; myJobAlerts=[]; saved = new Set(); clearSavedStorage(); renderConversations();
   renderAccount(); renderMySubmissions(); renderJobs(); renderListing();
 });
 $$("[data-auth-tab]").forEach(btn => btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab)));
@@ -1193,6 +1200,120 @@ $("#refreshMessages")?.addEventListener("click", () => { subscribeConversations(
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeCompose(); });
 
 
+
+/* ---------------- Profile management (V13) ---------------- */
+async function loadMyApplicationsAlerts(){
+  if(!currentUser||!fb){myApplications=[];myJobAlerts=[];return;}
+  try{const s=await fb.fs.getDocs(fb.fs.query(fb.fs.collection(fb.db,"applications"),fb.fs.where("applicantUid","==",currentUser.uid)));myApplications=s.docs.map(d=>({id:d.id,...d.data()}));}catch(e){console.warn("Applications load failed",e);}
+  try{const s=await fb.fs.getDocs(fb.fs.query(fb.fs.collection(fb.db,"jobAlerts"),fb.fs.where("ownerUid","==",currentUser.uid)));myJobAlerts=s.docs.map(d=>({id:d.id,...d.data()}));}catch(e){console.warn("Alerts load failed",e);}
+}
+function profileCompleteness(){
+  if(!profile) return 0;
+  const fields=["name","headline","bio","location","skills","website","contactEmail","accountType"];
+  return Math.round(fields.filter(f=>String(profile[f]||"").trim()).length/fields.length*100);
+}
+function publicProfileHtml(p, fallbackName=""){
+  if(!p) return `<p class="meta">No public profile yet. Turn on “Show my public profile” and save.</p>`;
+  const skills=String(p.skills||"").split(",").map(x=>x.trim()).filter(Boolean);
+  return `<div class="public-profile"><div class="avatar-initials small">${esc(initials(p.name||fallbackName))}</div><div>
+    <h4>${esc(p.name||fallbackName||"RizqBoard user")}</h4>
+    ${p.headline?`<p class="meta">${esc(p.headline)}</p>`:""}
+    <p class="meta">${esc(p.accountType||"")}${p.location?" · "+esc(p.location):""}</p>
+    ${p.bio?`<p>${esc(p.bio)}</p>`:""}${skills.length?chips(skills):""}
+    ${safeUrl(p.website)?`<p><a href="${esc(safeUrl(p.website))}" target="_blank" rel="noopener noreferrer">${esc(p.website)}</a></p>`:""}
+    ${p.contactEmail?`<p class="meta">${esc(p.contactEmail)}</p>`:""}${p.phone?`<p class="meta">${esc(p.phone)}</p>`:""}
+  </div></div>`;
+}
+function renderProfile(){
+  const guard=$("#profileGuard"), layout=$("#profileLayout"); if(!guard||!layout) return;
+  guard.hidden=Boolean(currentUser); layout.hidden=!currentUser;
+  const pu=$("#profileUnread"); const unread=conversations.filter(isUnread).length;
+  if(pu){pu.hidden=unread===0;pu.textContent=String(unread);}
+  if(!currentUser||!profile) return;
+  $("#profileAvatar").textContent=initials(profile.name||currentUser.email);
+  $("#profileDisplayName").textContent=profile.name||"RizqBoard user";
+  $("#profileHeadlineSide").textContent=profile.headline||profile.accountType||"";
+  $("#profileBadges").innerHTML=`<span class="badge account-type${profile.accountType==="Founder"?" founder":""}">${profile.accountType==="Founder"?"♛ ":""}${esc(profile.accountType||"Job seeker")}</span><span class="badge approved">${esc(profile.role||"regular")}</span>${currentUser.emailVerified?'<span class="badge pays">✓ Email verified</span>':'<span class="badge volunteer">Email not verified</span>'}`;
+  const pct=profileCompleteness();
+  $("#profileCompletenessBar").style.width=pct+"%";
+  $("#profileCompletenessText").textContent=`Profile ${pct}% complete`;
+  const stats=[["Saved jobs",saved.size],["My listings",mySubmissions.length],["Applications",myApplications.length],["Messages",conversations.length],["Job alerts",myJobAlerts.length]];
+  $("#profileStats").innerHTML=stats.map(([k,v])=>`<div class="glass-card"><strong>${v}</strong><span>${k}</span></div>`).join("");
+  const f=$("#profileForm");
+  if(document.activeElement?.closest?.("#profileForm")!==f){
+    const set=(n,v)=>{const el=f.querySelector(`[name="${n}"]`); if(el) el.value=v||"";};
+    set("name",profile.name); set("headline",profile.headline); set("bio",profile.bio); set("location",profile.location);
+    set("skills",profile.skills); set("website",profile.website); set("contactEmail",profile.contactEmail||currentUser.email); set("phone",profile.phone);
+    const sel=$("#profileAccountType");
+    sel.innerHTML=selectableAccountTypes(currentUser.email,currentUser.uid).map(t=>`<option ${t===profile.accountType?"selected":""}>${esc(t)}</option>`).join("");
+    f.querySelector('[name="publicProfile"]').checked=profile.publicProfile!==false;
+    f.querySelector('[name="showContactEmail"]').checked=Boolean(profile.showContactEmail);
+    f.querySelector('[name="showPhone"]').checked=Boolean(profile.showPhone);
+  }
+  $("#publicProfilePreview").innerHTML=publicProfileHtml(profile.publicProfile===false?null:{...profile,contactEmail:profile.showContactEmail?profile.contactEmail:"",phone:profile.showPhone?profile.phone:""});
+  const savedJobs=approvedJobs.filter(j=>saved.has(j.id));
+  $("#profileSavedJobs").innerHTML=savedJobs.length?savedJobs.map(j=>`<p><strong>${esc(j.title)}</strong> · ${esc(j.company)} <a href="#/jobs">Open jobs</a></p>`).join(""):`<p class="meta">No saved jobs yet.</p>`;
+  $("#profileListings").innerHTML=mySubmissions.length?mySubmissions.map(s=>`<p>${badge(s)} <strong>${esc(s.title||s.name)}</strong> <span class="meta">${esc(s.kind)} · ${esc(s.status)}</span></p>`).join(""):`<p class="meta">No listings yet. <a href="#/post-job">Submit one for review</a></p>`;
+  $("#profileApplications").innerHTML=myApplications.length?myApplications.map(a=>`<p><strong>${esc(a.jobTitle||"Job")}</strong> <span class="meta">${esc(a.status||"pending")}</span></p>`).join(""):`<p class="meta">No applications yet.</p>`;
+  $("#profileAlerts").innerHTML=myJobAlerts.length?myJobAlerts.map(a=>`<p><strong>${esc(a.keywords||"All jobs")}</strong> <span class="meta">${esc(a.email||"")} · ${esc(a.status||"active")}</span> <button class="btn btn-emerald btn-small" type="button" data-delete-alert="${esc(a.id)}">Delete</button></p>`).join(""):`<p class="meta">No job alerts yet.</p>`;
+  $("#accountSettings").innerHTML=`<p><strong>Email:</strong> ${esc(currentUser.email||"")}</p><p><strong>Verification:</strong> ${currentUser.emailVerified?"✓ Verified":"Not verified yet"}</p><p><strong>Role:</strong> ${esc(profile.role||"regular")} · <strong>Status:</strong> ${esc(profile.status||"approved")}</p>`;
+  const vb=$("#profileVerifyBtn"); if(vb) vb.hidden=Boolean(currentUser.emailVerified);
+}
+async function saveProfile(form){
+  const msg=$("#profileMsg"); if(!requireSignedIn(msg)) return;
+  const fd=new FormData(form);
+  const website=String(fd.get("website")||"").trim();
+  if(website&&!safeUrl(website)){setFormMsg(msg,"Website must start with https://","error");return;}
+  if(!validEmail(fd.get("contactEmail"))){setFormMsg(msg,"Contact email does not look right.","error");return;}
+  const accountType=fd.get("accountType");
+  if(!selectableAccountTypes(currentUser.email,currentUser.uid).includes(accountType)){setFormMsg(msg,"That account type is not available for this account.","error");return;}
+  const data={
+    name:String(fd.get("name")||"").trim().slice(0,120), accountType,
+    headline:String(fd.get("headline")||"").trim().slice(0,160), bio:String(fd.get("bio")||"").trim().slice(0,2000),
+    location:String(fd.get("location")||"").trim().slice(0,160), skills:String(fd.get("skills")||"").trim().slice(0,500),
+    website:safeUrl(website), contactEmail:String(fd.get("contactEmail")||"").trim().slice(0,200),
+    phone:String(fd.get("phone")||"").trim().slice(0,40),
+    publicProfile:Boolean(fd.get("publicProfile")), showContactEmail:Boolean(fd.get("showContactEmail")), showPhone:Boolean(fd.get("showPhone")),
+    updatedAt:fb.fs.serverTimestamp()
+  };
+  msg.textContent="Saving profile…";
+  try{
+    await fb.fs.updateDoc(fb.fs.doc(fb.db,"users",currentUser.uid),data);
+    profile={...profile,...data};
+    const pubRef=fb.fs.doc(fb.db,"publicProfiles",currentUser.uid);
+    if(data.publicProfile){
+      await fb.fs.setDoc(pubRef,{
+        name:data.name,headline:data.headline,bio:data.bio,location:data.location,skills:data.skills,
+        website:data.website,accountType:data.accountType,
+        contactEmail:data.showContactEmail?data.contactEmail:"",phone:data.showPhone?data.phone:"",
+        ownerUid:currentUser.uid,updatedAt:fb.fs.serverTimestamp()
+      });
+    } else { await fb.fs.deleteDoc(pubRef).catch(()=>{}); }
+    renderAccount(); renderProfile();
+    setFormMsg(msg,"Profile saved.","success");
+  }catch(err){setFormMsg(msg,friendlyError(err)+" If this says permission denied, the V13 Firestore rules still need publishing.","error");}
+}
+async function openOwnerProfile(uid,fallbackName){
+  $("#modalBody").innerHTML=`<h3 id="modalTitle">${esc(fallbackName||"Owner profile")}</h3><p class="meta">Loading public profile…</p>`;
+  $("#jobModal").hidden=false;
+  let p=null;
+  try{const s=await fb.fs.getDoc(fb.fs.doc(fb.db,"publicProfiles",uid)); if(s.exists()) p=s.data();}catch(e){console.warn(e);}
+  $("#modalBody").innerHTML=`<h3 id="modalTitle">Owner profile</h3>${publicProfileHtml(p,fallbackName)}
+    <div class="actions">${currentUser&&uid!==currentUser.uid?messageBtn({id:"account-"+uid,ownerUid:uid,ownerName:p?.name||fallbackName,name:p?.name||fallbackName,_ctxType:"account",_ctxTitle:"Profile"},"Message account"):""}</div>`;
+}
+document.addEventListener("click",async e=>{
+  const op=e.target.closest("[data-owner-profile]"); if(op){openOwnerProfile(op.dataset.ownerProfile,op.dataset.ownerName);return;}
+  const da=e.target.closest("[data-delete-alert]");
+  if(da&&currentUser&&fb){try{await fb.fs.deleteDoc(fb.fs.doc(fb.db,"jobAlerts",da.dataset.deleteAlert));myJobAlerts=myJobAlerts.filter(a=>a.id!==da.dataset.deleteAlert);renderProfile();}catch(err){setFormMsg($("#profileMsg"),friendlyError(err),"error");}}
+});
+$("#profileForm")?.addEventListener("submit",e=>{e.preventDefault();saveProfile(e.target);});
+$("#profileSignOut")?.addEventListener("click",()=>$("#signOutBtn").click());
+$("#profileResetPassword")?.addEventListener("click",async()=>{
+  const msg=$("#accountSettingsMsg"); if(!currentUser||!fb) return;
+  try{await fb.authMod.sendPasswordResetEmail(fb.auth,currentUser.email);setFormMsg(msg,"Password reset email sent. Check inbox/spam.","success");}
+  catch(err){setFormMsg(msg,friendlyError(err),"error");}
+});
+
 /* ---------------- Guided Tour ---------------- */
 const TOUR_STEPS = [
   { route: "home", selector: "#mainNav", mobileSelector: "#navToggle", title: "Assalamu alaikum, welcome to RizqBoard", body: "Every option has its own page on top: Home, Jobs, Companies, Directory, Events & Courses, Products & Deals, and Post a Job." },
@@ -1203,6 +1324,7 @@ const TOUR_STEPS = [
   { route: "messages", selector: "#messagesNav", mobileSelector: "#navToggle", title: "Messages inbox", body: "Message business owners about jobs, listings, and website orders. Replies stay inside RizqBoard — no email is sent." },
   { route: "post-job", selector: "#postJobForm", title: "Post a job or listing", body: "Submit a job, company, directory listing, or event. Business listings are reviewed by Al-Islam MD before they go public." },
   { route: "home", selector: "#signInBtn", fallback: "#signOutBtn", mobileSelector: "#heroSignInBtn", title: "Accounts are instant", body: "Use Regular sign in or Create account — no approval needed. Employee sign in is only for approved Al-Islam MD employees and admins." },
+  { route: "profile", selector: "#profileNav", fallback: "#signInBtn", mobileSelector: "#navToggle", title: "Your profile dashboard", body: "When signed in, open Profile to edit your headline, bio, skills, contact visibility, saved jobs, listings, applications, alerts, and account settings." },
   { route: "review", selector: "#reviewNav", staffOnly: true, title: "Review Queue", body: "Employees and admins approve or reject pending business listings here. Approved listings become public." },
   { route: "home", selector: "#madeByBadge", title: "Made By Al-Islam MD", body: "Hover or tap this small badge and it opens to say Made By Al-Islam MD. Jazakumullah khair for visiting RizqBoard!" }
 ];

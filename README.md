@@ -20,6 +20,8 @@ python3 -m http.server 8000
 
 ## What's inside
 
+- **Dark Glassmorphism + profile dashboard (V13, asset v2026.12.12.13)** — dark emerald/black frosted-glass theme site-wide (glass header/cards/modals, gold accents). Signed-in **Profile** page (`#/profile`): avatar initials, completeness, edit name/account type/headline/bio/location/skills/website/contact email/phone with public + contact visibility toggles, public profile preview, saved jobs, my listings, applications, job alerts (delete), messages shortcut/unread, account settings (verification status/send verification, password-reset email, sign out). Public owner profiles (`publicProfiles`, owner-written/public-read) open from listings via “Owner profile” and can be messaged. **V13 Firestore rules must be published** for profile saves/public profiles.
+
 - **Professional layout (V12, asset v2026.12.12.12)** — clean topbar + white header/nav, emerald hero with search and trust row, browse-by-category tiles, how-it-works steps, featured-employers strip, consistent cards/buttons/typography, mobile responsive. Original RizqBoard emerald/gold identity and copy; job-board structure only, no third-party assets/text.
 
 - **Real accounts (Firebase Auth + Firestore)** — Regular sign in, Employee sign in, and Create account (Job seeker / Employer / Business / Student; Founder is owner-only for dawude627@gmail.com only for now — add al-islam-md@agentmail.to later after Dawud creates that account himself — enforced in UI and Firestore rules, and is not a public signup choice; signed-in users can change account type in the account banner without changing role/status), email/password plus Google.
