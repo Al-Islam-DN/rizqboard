@@ -27,6 +27,8 @@ python3 -m http.server 8000
 - **Companies / Directory / Events** — approved entries only, plus the real Al-Islam MD company, Al-Islam MD + Al-Quran Al Ghani directory entries, and the real Developing Webskill Course ($50).
 - **Products & Deals** — Al-Islam MD's real offers and prices ($100 subdomain website, $125 real-domain website, $50 Webskill Course, $50–$100+ Hifz/Madrasah/School websites, $100–$125 nonprofit, +$25 Play Store publishing add-on, $25–$100+ updates).
 - **Your submissions** — signed-in users see their own pending/approved/rejected submissions.
+- **Rich company profiles (V11)** — website, about, our story, owner name, contact email, optional phone, location, category, hiring/pays badges, benefits, and offers, on cards and a View profile detail. Submission/edit forms include these fields.
+- **Messaging (V11)** — signed-in users tap Message owner on companies/jobs/directory listings, or Message about website order on Al-Islam MD products. In-site inbox at `#/messages` with conversations, thread replies, and unread badge. Firestore `conversations` + `messages`, participants only, sender = signed-in uid. No email is sent. Al-Islam MD messages go to the Founder/admin account.
 - **Job alerts** — saved to your account (email sending is a later step).
 - **Accessibility** — labels, focus states, Esc closes modals, aria-live counts, skip link, responsive mobile nav.
 

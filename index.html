@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RizqBoard — Halal jobs, Muslim businesses, and barakah">
 <meta name="twitter:description" content="Prayer-friendly jobs, Muslim companies, a business directory, events, and courses. By Al-Islam MD.">
-<link rel="stylesheet" href="styles.css?v=2026.12.11.10">
+<link rel="stylesheet" href="styles.css?v=2026.12.12.11">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052e22'/%3E%3Cpath d='M20 50V14h16v8H28v6h8v8h-8v14zM36 14h8v14h-8zM34 36l10 14h-10l-8-14z' fill='%23d4af37'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -34,6 +34,7 @@
       <a href="#/directory" data-route-link="directory">Directory</a>
       <a href="#/events" data-route-link="events">Events &amp; Courses</a>
       <a href="#/products" data-route-link="products">Products &amp; Deals</a>
+      <a href="#/messages" data-route-link="messages" id="messagesNav">Messages <span class="unread-badge" id="unreadBadge" hidden>0</span></a>
       <a href="#/review" data-route-link="review" id="reviewNav" hidden>Review Queue</a>
       <button class="nav-signin" id="tourBtn" type="button">Tour</button>
       <button class="nav-signin" id="signInBtn" type="button">Sign in</button>
@@ -81,9 +82,11 @@
         <li>Hifz, Madrasah &amp; School websites $50–$100+</li>
         <li>Developing Webskill Course $50</li>
       </ul>
+      <p class="meta" id="featuredOwner"></p>
       <div id="featuredCompanyBadges" class="company-badges"></div>
       <a class="btn btn-gold" id="featuredWebsite" href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Visit Al-Islam MD</a>
       <button class="btn btn-emerald edit-listing-btn" type="button" data-edit-alislam hidden>Edit Al-Islam MD listing</button>
+      <div class="actions"><button class="btn btn-emerald btn-small" type="button" data-message-alislam>Message Al-Islam MD</button><button class="btn btn-gold btn-small" type="button" data-view-company="al-islam-md">View profile</button></div>
     </aside>
   </div>
   <div class="wrap stats" aria-label="Platform statistics">
@@ -104,6 +107,7 @@
       <article class="card"><h3>Directory</h3><p>Masjids, madrasahs, schools, shops, and services.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/directory">Open Directory page</a></div></article>
       <article class="card"><h3>Events &amp; Courses</h3><p>Learn, meet, and grow with the Ummah.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/events">Open Events page</a></div></article>
       <article class="card"><h3>Products &amp; Deals</h3><p>Real offers from Al-Islam MD.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/products">Open Products page</a></div></article>
+      <article class="card"><h3>Messages</h3><p>Message business owners about jobs and website orders, in-site.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/messages">Open Messages</a></div></article>
       <article class="card"><h3>Post a Job</h3><p>Submit a job or business listing for review.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/post-job">Open Post a Job page</a></div></article>
     </div>
   </div>
@@ -212,7 +216,11 @@
         <label>Category <input name="category" required placeholder="Education, Technology, Retail…"></label>
         <label>Location <input name="location" placeholder="City, State / Remote"></label>
         <label>Website <input name="website" type="url" placeholder="https://…"></label>
+        <label>Owner name <input name="ownerName" placeholder="Owner / founder name"></label>
+        <label>Contact email <input name="contactEmail" type="email" placeholder="you@company.com"></label>
+        <label>Phone (optional) <input name="phone" type="tel" placeholder="+1 …"></label>
         <label>About <textarea name="about" rows="4" required></textarea></label>
+        <label>Our story <textarea name="story" rows="4" placeholder="How your business started, your mission…"></textarea></label>
         <fieldset><legend>Is your company hiring?</legend>
           <label class="inline"><input type="radio" name="hiringStatus" value="hiring" required> Hiring</label>
           <label class="inline"><input type="radio" name="hiringStatus" value="not_hiring" required> Not hiring</label>
@@ -235,8 +243,12 @@
         <label>Name <input name="name" required></label>
         <label>Category <select name="category"><option>Masjid</option><option>Madrasah</option><option>School</option><option>Shop</option><option>Developer / Freelancer</option><option>Nonprofit</option><option>Web Development</option></select></label>
         <label>Location <input name="location" placeholder="City, State / Online"></label>
-        <label>Link <input name="link" type="url" placeholder="https://…"></label>
+        <label>Website / link <input name="link" type="url" placeholder="https://…"></label>
+        <label>Owner name <input name="ownerName" placeholder="Owner / founder name"></label>
+        <label>Contact email <input name="contactEmail" type="email" placeholder="you@company.com"></label>
+        <label>Phone (optional) <input name="phone" type="tel" placeholder="+1 …"></label>
         <label>Description <textarea name="description" rows="4" required></textarea></label>
+        <label>Our story <textarea name="story" rows="4" placeholder="How it started, your mission…"></textarea></label>
         <button class="btn btn-emerald" type="submit">Submit listing for review</button>
         <p class="form-msg" id="addDirectoryMsg" aria-live="polite"></p>
       </form>
@@ -256,6 +268,32 @@
       <h3>Your submissions</h3>
       <p class="section-copy">Only you and Al-Islam MD reviewers can see pending submissions.</p>
       <div id="mySubmissionList" class="card-grid"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section page" data-page="messages" id="messages" hidden>
+  <div class="wrap">
+    <p class="eyebrow dark">Inbox</p><h2>Messages</h2>
+    <p class="section-copy">Message business owners and accounts about jobs, listings, and website orders. Messages stay inside RizqBoard — no email is sent. Sign in to read and reply.</p>
+    <p class="empty" id="messagesGuard" hidden>Please sign in to see your messages. <button class="btn btn-gold btn-small" type="button" data-open-auth>Sign in</button></p>
+    <div class="messages-layout" id="messagesLayout" hidden>
+      <div>
+        <button class="btn btn-emerald btn-small" type="button" id="refreshMessages">Refresh</button>
+        <p class="form-msg" id="messagesMsg" aria-live="polite"></p>
+        <div id="conversationList" class="conversation-list"></div>
+        <p class="empty" id="noConversations" hidden>No messages yet. Tap “Message owner” on a company, job, or product to start.</p>
+      </div>
+      <div class="thread-panel" id="threadPanel">
+        <h3 id="threadTitle">Choose a conversation</h3>
+        <p class="meta" id="threadContext"></p>
+        <div id="threadMessages" class="thread-messages"></div>
+        <form id="replyForm" class="panel-form" style="box-shadow:none" hidden>
+          <label>Reply <textarea name="text" rows="3" maxlength="2000" required placeholder="Assalamu alaikum…"></textarea></label>
+          <button class="btn btn-gold" type="submit">Send reply</button>
+          <p class="form-msg" id="replyMsg" aria-live="polite"></p>
+        </form>
+      </div>
     </div>
   </div>
 </section>
@@ -291,6 +329,7 @@
       <details><summary>Why is my business listing not public yet?</summary><p>Business listings are reviewed before going public. After you submit a job, company, directory listing, or event, an Al-Islam MD employee or admin approves or rejects it. Your account itself needs no approval.</p></details>
       <details><summary>Who can use Employee sign in?</summary><p>Only approved Al-Islam MD employees and admins. Regular users should use Regular sign in.</p></details>
       <details><summary>How do I list my business?</summary><p>Create a free account (no approval needed), sign in, and submit your company or directory listing for review.</p></details>
+      <details><summary>How do I message a business owner?</summary><p>Sign in, then tap “Message owner” on a company, job, directory listing, or “Message about website order” on a product. Replies appear in your Messages inbox inside RizqBoard — no email is sent.</p></details>
       <details><summary>Who built RizqBoard?</summary><p>Al-Islam MD, Muslim Developers — builders of Al-Quran Al Ghani and websites for the Ummah.</p></details>
     </div>
   </div>
@@ -312,7 +351,7 @@
       <p>Halal jobs, Muslim businesses, and barakah.</p>
     </div>
     <nav aria-label="Footer">
-      <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/post-job">Post a Job</a>
+      <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/messages">Messages</a><a href="#/post-job">Post a Job</a>
     </nav>
     <div>
       <p>Made by <a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Al-Islam MD</a></p>
@@ -340,7 +379,10 @@
       <label>Location <input name="location"></label>
       <label>Website <input name="website" type="url" required></label>
       <label>Contact email <input name="contactEmail" type="email"></label>
+      <label>Owner name <input name="ownerName"></label>
+      <label>Phone (optional) <input name="phone" type="tel"></label>
       <label>About / description <textarea name="about" rows="5" required></textarea></label>
+      <label>Our story <textarea name="story" rows="5"></textarea></label>
       <label>Benefits chips (comma separated) <input name="benefits" placeholder="Jumu'ah time, Prayer breaks, Eid off, Halal workplace"></label>
       <fieldset><legend>Is Al-Islam MD hiring?</legend>
         <label class="inline"><input type="radio" name="hiringStatus" value="hiring" required> Hiring</label>
@@ -365,13 +407,17 @@
   <div class="modal edit-modal" role="dialog" aria-modal="true" aria-labelledby="editCompanyTitle">
     <button class="modal-close" id="editCompanyClose" aria-label="Close edit my company">×</button>
     <h3 id="editCompanyTitle">Edit my company</h3>
-    <p class="section-copy">Only the company owner can edit this listing. Minor edits (category, location, benefits) stay public. Changing name, website, about, hiring, or pay sends an approved company back to review and hides it until approved again.</p>
+    <p class="section-copy">Only the company owner can edit this listing. Minor edits (category, location, benefits) stay public. Changing name, website, about, story, owner, contact, hiring, or pay sends an approved company back to review and hides it until approved again.</p>
     <form id="editCompanyForm" class="panel-form" style="box-shadow:none">
       <label>Company name <input name="name" required></label>
       <label>Category <input name="category" required></label>
       <label>Location <input name="location"></label>
       <label>Website <input name="website" type="url" placeholder="https://…"></label>
+      <label>Owner name <input name="ownerName"></label>
+      <label>Contact email <input name="contactEmail" type="email"></label>
+      <label>Phone (optional) <input name="phone" type="tel"></label>
       <label>About <textarea name="about" rows="5" required></textarea></label>
+      <label>Our story <textarea name="story" rows="5"></textarea></label>
       <fieldset><legend>Is your company hiring?</legend>
         <label class="inline"><input type="radio" name="hiringStatus" value="hiring" required> Hiring</label>
         <label class="inline"><input type="radio" name="hiringStatus" value="not_hiring" required> Not hiring</label>
@@ -388,6 +434,21 @@
       </fieldset>
       <button class="btn btn-gold" type="submit">Save my company</button>
       <p class="form-msg" id="editCompanyMsg" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="composeModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="composeTitle">
+    <button class="modal-close" id="composeClose" aria-label="Close message">×</button>
+    <h3 id="composeTitle">Message owner</h3>
+    <p class="section-copy" id="composeContext"></p>
+    <form id="composeForm" class="panel-form" style="box-shadow:none">
+      <label>Subject <input name="subject" maxlength="160" required></label>
+      <label>Message <textarea name="text" rows="5" maxlength="2000" required placeholder="Assalamu alaikum…"></textarea></label>
+      <p class="section-copy">Sent inside RizqBoard only — no email is sent. Replies appear in your Messages inbox.</p>
+      <button class="btn btn-gold" type="submit">Send message</button>
+      <p class="form-msg" id="composeMsg" aria-live="polite"></p>
     </form>
   </div>
 </div>
@@ -458,6 +519,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=2026.12.11.10"></script>
+<script type="module" src="app.js?v=2026.12.12.11"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// RizqBoard Firestore security rules (v10).
+// RizqBoard Firestore security rules (v11).
 // (Legacy Firebase project ID ummahworks-al-islam-md is unchanged.)
 // Accounts are instant: regular sign-in and Google sign-in need no
 // approval. Business listings (jobs, companies, directory, events) are
@@ -13,6 +13,9 @@ rules_version = '2';
 // owner + admin only. Approved-company sensitive edits go back to
 // pending review. Links must be https:// or empty.
 // Public sees APPROVED business listings only.
+// V11: rich profiles (ownerName/contactEmail/phone/story) and private
+// in-site messaging: conversations + messages, participants only,
+// sender is always the signed-in uid, no spoofing, length limits.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -65,6 +68,17 @@ service cloud.firestore {
         || (data[field] is string
             && data[field].matches('^https://[^\\s]+$')
             && data[field].size() <= 500);
+    }
+    function emailOrEmpty(data, field) {
+      return !(field in data) || data[field] == ''
+        || (data[field] is string && data[field].size() <= 200
+            && data[field].matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'));
+    }
+    function validProfileFields(data) {
+      return str(data, 'ownerName', 120)
+        && emailOrEmpty(data, 'contactEmail')
+        && str(data, 'phone', 40)
+        && str(data, 'story', 5000);
     }
     function validBenefits(data) {
       return !('benefits' in data)
@@ -189,8 +203,10 @@ service cloud.firestore {
         && str(request.resource.data, 'location', 160)
         && httpsOrEmpty(request.resource.data, 'website')
         && str(request.resource.data, 'about', 5000)
+        && validProfileFields(request.resource.data)
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'about', 'benefits',
+          'ownerName', 'contactEmail', 'phone', 'story',
           'hiringStatus', 'paysEmployees',
           'ownerUid', 'status', 'createdAt', 'updatedAt'
         ]);
@@ -206,9 +222,11 @@ service cloud.firestore {
         && str(request.resource.data, 'location', 160)
         && httpsOrEmpty(request.resource.data, 'website')
         && str(request.resource.data, 'about', 5000)
+        && validProfileFields(request.resource.data)
         && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'about', 'benefits',
+          'ownerName', 'contactEmail', 'phone', 'story',
           'hiringStatus', 'paysEmployees',
           'ownerUid', 'status', 'createdAt', 'updatedAt',
           'reviewedBy', 'reviewedAt'
@@ -222,7 +240,11 @@ service cloud.firestore {
             && request.resource.data.website == resource.data.get('website', '')
             && request.resource.data.about == resource.data.get('about', '')
             && request.resource.data.hiringStatus == resource.data.get('hiringStatus', '')
-            && request.resource.data.paysEmployees == resource.data.get('paysEmployees', ''))
+            && request.resource.data.paysEmployees == resource.data.get('paysEmployees', '')
+            && request.resource.data.get('ownerName', '') == resource.data.get('ownerName', '')
+            && request.resource.data.get('contactEmail', '') == resource.data.get('contactEmail', '')
+            && request.resource.data.get('phone', '') == resource.data.get('phone', '')
+            && request.resource.data.get('story', '') == resource.data.get('story', ''))
           || (resource.data.status == 'approved'
               && request.resource.data.status == 'pending')
           || (resource.data.status == 'pending'
@@ -247,8 +269,10 @@ service cloud.firestore {
         && str(request.resource.data, 'location', 160)
         && httpsOrEmpty(request.resource.data, 'link')
         && str(request.resource.data, 'description', 5000)
+        && validProfileFields(request.resource.data)
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'link', 'description',
+          'ownerName', 'contactEmail', 'phone', 'story',
           'ownerUid', 'status', 'createdAt', 'updatedAt'
         ]);
       allow update: if staffReview();
@@ -286,11 +310,13 @@ service cloud.firestore {
         && httpsOrEmpty(request.resource.data, 'website')
         && httpsOrEmpty(request.resource.data, 'directoryLink')
         && str(request.resource.data, 'about', 5000)
+        && validProfileFields(request.resource.data)
         && request.resource.data.offers is list
         && request.resource.data.offers.size() <= 30
         && request.resource.data.updatedAt == request.time
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'location', 'website', 'contactEmail', 'about',
+          'ownerName', 'phone', 'story',
           'benefits', 'hiringStatus', 'paysEmployees',
           'directoryDescription', 'directoryLink', 'offers',
           'status', 'ownerUid', 'updatedBy', 'createdAt', 'updatedAt'
@@ -333,6 +359,80 @@ service cloud.firestore {
         ]);
       allow update, delete: if isAdmin()
         || (signedIn() && resource.data.ownerUid == uid());
+    }
+
+    // ---------- Messaging (participants only, in-site only) ----------
+    match /conversations/{conversationId} {
+      function isParticipant(data) {
+        return signedIn() && data.participants is list
+          && uid() in data.participants;
+      }
+      allow get, list: if isParticipant(resource.data);
+      allow create: if hasApprovedProfile()
+        && request.resource.data.starterUid == uid()
+        && request.resource.data.recipientUid is string
+        && request.resource.data.recipientUid != uid()
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
+        && request.resource.data.participants.hasOnly(
+             [uid(), request.resource.data.recipientUid])
+        && request.resource.data.lastSenderUid == uid()
+        && request.resource.data.readBy == [uid()]
+        && str(request.resource.data, 'starterName', 120)
+        && str(request.resource.data, 'recipientName', 120)
+        && request.resource.data.contextType in
+             ['company', 'job', 'directory', 'website-order', 'account']
+        && str(request.resource.data, 'contextId', 200)
+        && str(request.resource.data, 'contextTitle', 200)
+        && reqStr(request.resource.data, 'subject', 160)
+        && reqStr(request.resource.data, 'lastMessage', 200)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly([
+          'participants', 'starterUid', 'recipientUid', 'starterName',
+          'recipientName', 'contextType', 'contextId', 'contextTitle',
+          'subject', 'lastMessage', 'lastSenderUid', 'readBy',
+          'createdAt', 'updatedAt'
+        ]);
+      // Participants may send (lastMessage/lastSender/readBy=[self]) or
+      // mark read (readBy gains self). Identity/context never change.
+      allow update: if isParticipant(resource.data)
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.starterUid == resource.data.starterUid
+        && request.resource.data.recipientUid == resource.data.recipientUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastMessage', 'lastSenderUid', 'readBy', 'updatedAt'])
+        && str(request.resource.data, 'lastMessage', 200)
+        && request.resource.data.readBy is list
+        && request.resource.data.readBy.size() <= 2
+        && request.resource.data.readBy.hasOnly(resource.data.participants)
+        && uid() in request.resource.data.readBy
+        && (
+          (request.resource.data.lastSenderUid == uid()
+            && request.resource.data.readBy == [uid()])
+          || (request.resource.data.lastSenderUid == resource.data.lastSenderUid
+              && request.resource.data.lastMessage == resource.data.lastMessage)
+        );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function parentData() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+        allow get, list: if signedIn()
+          && uid() in parentData().participants;
+        allow create: if hasApprovedProfile()
+          && request.resource.data.senderUid == uid()
+          && uid() in parentData().participants
+          && reqStr(request.resource.data, 'text', 2000)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.keys().hasOnly([
+            'senderUid', 'text', 'createdAt'
+          ]);
+        allow update, delete: if false;
+      }
     }
 
     match /{document=**} {

@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.11.10";
+import { FIREBASE_CONFIG, isFirebaseConfigured } from "./firebase-config.js?v=2026.12.12.11";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -43,6 +43,8 @@ const defaultListing = {
   id: "al-islam-md", real: true, status: "approved", name: "Al-Islam MD",
   category: "Web Development", location: "Remote / New York",
   website: "https://al-islam-md.netlify.app", contactEmail: "al-islam-md@agentmail.to",
+  ownerName: "Dawud Ehtasham", phone: "",
+  story: "Al-Islam MD started to help the Ummah online: free Quran tools like Al-Quran Al Ghani, RizqBoard for halal jobs and Muslim businesses, and affordable websites for masjids, madrasahs, schools, and businesses.",
   about: "Muslim-led web development company led by Dawud Ehtasham, Owner & Lead Developer. Builders of Al-Quran Al Ghani, Hifz portals, madrasah and school websites, business websites, and Google Play apps.",
   benefits: BENEFITS,
   directoryDescription: "Websites and portals for masjids, madrasahs, schools, nonprofits, and Muslim businesses.",
@@ -74,7 +76,7 @@ const realEvents = [{
 
 const realCompanies = () => [{ ...alIslamListing, about: alIslamListing.about }];
 const realDirectory = () => [
-  { id: "al-islam-md", real: true, status: "approved", name: alIslamListing.name, category: alIslamListing.category, location: alIslamListing.location, description: alIslamListing.directoryDescription || alIslamListing.about, link: alIslamListing.directoryLink || alIslamListing.website },
+  { id: "al-islam-md", real: true, status: "approved", name: alIslamListing.name, category: alIslamListing.category, location: alIslamListing.location, description: alIslamListing.directoryDescription || alIslamListing.about, link: alIslamListing.directoryLink || alIslamListing.website, ownerName: alIslamListing.ownerName, contactEmail: alIslamListing.contactEmail, phone: alIslamListing.phone, story: alIslamListing.story },
   realDirectoryBase[1]
 ];
 let fb = null;              // Firebase modules + app/auth/db once loaded
@@ -85,6 +87,10 @@ let approvedCompanies = [];
 let approvedDirectory = [];
 let approvedEvents = [];
 let mySubmissions = [];
+let conversations = [];
+let activeConversationId = null;
+let unsubConversations = null;
+let unsubThread = null;
 let saved = new Set();
 const savedKey = () => currentUser ? `uw_saved_${currentUser.uid}` : "uw_saved_guest";
 function clearSavedStorage() {
@@ -116,6 +122,14 @@ const companyBadges = c => {
   return out.length ? `<div class="company-badges">${out.join("")}</div>` : "";
 };
 const isOwnCompany = c => Boolean(currentUser && c.ownerUid === currentUser.uid && c.id !== "al-islam-md");
+const validEmail = e => !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).trim());
+const contactLine = c => [c.ownerName ? `Owner: ${c.ownerName}` : "", c.contactEmail || "", c.phone || ""].filter(Boolean).join(" · ");
+const recipientFor = item => (item && item.ownerUid) || FOUNDER_OWNER_UID;
+const messageBtn = (item, label = "Message owner") => {
+  const to = recipientFor(item);
+  if (currentUser && to === currentUser.uid) return `<span class="badge approved">Your listing</span>`;
+  return `<button class="btn btn-emerald btn-small" type="button" data-message data-to="${esc(to)}" data-context-type="${esc(item._ctxType || "company")}" data-context-id="${esc(item.id || "")}" data-context-title="${esc(item._ctxTitle || item.name || item.title || "")}" data-recipient-name="${esc(item.ownerName || item.name || item.company || "Business owner")}">${esc(label)}</button>`;
+};
 const tsValue = v => v?.toMillis ? v.toMillis() : (v?.seconds ? v.seconds * 1000 : Date.parse(v || 0) || 0);
 
 function setAuthMessage(msg) { $("#authMsg").textContent = msg || ""; }
@@ -176,6 +190,7 @@ function renderJobs() {
       <div class="actions">
         <button class="btn btn-gold btn-small" data-apply="${esc(j.id)}">View &amp; Apply</button>
         <button class="btn btn-emerald btn-small" data-save="${esc(j.id)}" aria-pressed="${saved.has(j.id)}">${saved.has(j.id) ? "Saved" : "Save"}</button>
+        ${messageBtn({ ...j, _ctxType: "job", _ctxTitle: j.title })}
       </div>
     </article>`).join("");
   updateStats();
@@ -190,6 +205,7 @@ function openJob(id) {
     <p class="meta"><strong>${esc(j.company)}</strong> · ${esc(j.location)} · ${esc(j.category)} · ${esc(j.type)}${j.salary ? " · " + esc(j.salary) : ""}</p>
     ${chips(j.benefits)}
     <p>${esc(j.description)}</p>
+    <div class="actions">${messageBtn({ ...j, _ctxType: "job", _ctxTitle: j.title }, "Message employer")}</div>
     <form id="applyForm" class="panel-form" style="box-shadow:none">
       <h4 style="margin:0">Apply for this job</h4>
       <p class="section-copy">You must be signed in to apply. Your application is visible to you and Al-Islam MD reviewers.</p>
@@ -236,12 +252,16 @@ function renderCompanies() {
       ${badge(c)}
       <h3>${esc(c.name)}</h3>
       <p class="meta">${esc(c.category)} · ${esc(c.location || "")}</p>
+      ${contactLine(c) ? `<p class="meta">${esc(contactLine(c))}</p>` : ""}
       <p>${esc(c.about || c.description || "")}</p>
+      ${c.story ? `<p><strong>Our story:</strong> ${esc(String(c.story).slice(0, 220))}${String(c.story).length > 220 ? "…" : ""}</p>` : ""}
       ${companyBadges(c)}
       ${chips(c.benefits)}
       <div class="actions">
         ${extLink(c.website, "Visit website")}
         ${c.id === "al-islam-md" ? `<a class="btn btn-emerald btn-small" href="https://business-1-phi.vercel.app" target="_blank" rel="noopener noreferrer">Main site</a>` : ""}
+        <button class="btn btn-gold btn-small" type="button" data-view-company="${esc(c.id)}">View profile</button>
+        ${messageBtn({ ...c, _ctxType: "company", _ctxTitle: c.name })}
         ${isOwnCompany(c) ? `<button class="btn btn-emerald btn-small" type="button" data-edit-company="${esc(c.id)}">Edit my company</button>` : ""}
       </div>
     </article>`).join("");
@@ -250,9 +270,10 @@ function renderCompanies() {
 
 function renderDeals() {
   const list = (alIslamListing.offers && alIslamListing.offers.length) ? alIslamListing.offers : defaultListing.offers;
-  $("#dealList").innerHTML = list.map(o => `
+  $("#dealList").innerHTML = list.map((o, i) => `
     <article class="card"><span class="badge real">Al-Islam MD</span><h3>${esc(o.title)}</h3><p class="price">${esc(o.price)}</p><p>${esc(o.description)}</p>
-    <div class="actions">${extLink(o.link || alIslamListing.website, "Order / learn more", "btn btn-emerald btn-small")}</div></article>`).join("");
+    <div class="actions">${extLink(o.link || alIslamListing.website, "Order / learn more", "btn btn-emerald btn-small")}
+    ${messageBtn({ id: "offer-" + i, ownerUid: FOUNDER_OWNER_UID, ownerName: alIslamListing.ownerName || "Dawud Ehtasham", name: "Al-Islam MD", _ctxType: "website-order", _ctxTitle: o.title + " (" + o.price + ")" }, "Message about website order")}</div></article>`).join("");
   renderEditButtons();
 }
 function renderFeatured() {
@@ -260,6 +281,7 @@ function renderFeatured() {
   $("#featuredAbout").textContent = alIslamListing.about || defaultListing.about;
   const w = $("#featuredWebsite"); w.href = safeUrl(alIslamListing.website) || defaultListing.website; w.rel = "noopener noreferrer";
   $("#featuredCompanyBadges").innerHTML = companyBadges(alIslamListing);
+  const fo = $("#featuredOwner"); if (fo) fo.textContent = contactLine(alIslamListing);
   renderEditButtons();
 }
 function renderListing() { renderFeatured(); renderCompanies(); renderDirectory(); renderDeals(); }
@@ -273,8 +295,11 @@ function renderDirectory() {
   });
   $("#noDirectory").hidden = list.length > 0;
   $("#directoryList").innerHTML = list.map(d => `
-    <article class="card">${badge(d)}<h3>${esc(d.name)}</h3><p class="meta">${esc(d.category)} · ${esc(d.location || "")}</p><p>${esc(d.description)}</p>
-    ${d.link ? `<div class="actions">${extLink(d.link, "Visit")}</div>` : ""}</article>`).join("");
+    <article class="card">${badge(d)}<h3>${esc(d.name)}</h3><p class="meta">${esc(d.category)} · ${esc(d.location || "")}</p>
+    ${contactLine(d) ? `<p class="meta">${esc(contactLine(d))}</p>` : ""}
+    <p>${esc(d.description)}</p>
+    ${d.story ? `<p><strong>Our story:</strong> ${esc(String(d.story).slice(0, 220))}${String(d.story).length > 220 ? "…" : ""}</p>` : ""}
+    <div class="actions">${extLink(d.link, "Visit")}${messageBtn({ ...d, _ctxType: "directory", _ctxTitle: d.name })}</div></article>`).join("");
   updateStats();
 }
 
@@ -301,6 +326,9 @@ function renderMySubmissions() {
 }
 
 function renderAccount() {
+  const mg = $("#messagesGuard"), ml = $("#messagesLayout");
+  if (mg) mg.hidden = Boolean(currentUser);
+  if (ml) ml.hidden = !currentUser;
   const banner = $("#accountBanner");
   $("#signInBtn").hidden = Boolean(currentUser);
   $("#signOutBtn").hidden = !currentUser;
@@ -373,13 +401,15 @@ async function initFirebase() {
       saved = new Set(profile?.savedJobIds || store.get(savedKey(), []));
       store.set(savedKey(), [...saved]);
       await loadMySubmissions();
+      subscribeConversations();
       if (isStaff()) await loadReviewQueue();
     } else {
+      stopMessaging();
       mySubmissions = [];
       saved = new Set();
       clearSavedStorage();
     }
-    renderAccount(); renderJobs(); renderMySubmissions(); renderListing();
+    renderAccount(); renderJobs(); renderMySubmissions(); renderListing(); renderConversations();
   });
 }
 
@@ -571,7 +601,9 @@ async function loadReviewQueue() {
       <span class="badge pending">Pending review</span>
       <h3>${esc(item.title || item.name || item.email || item.id)}</h3>
       <p class="meta">${esc(item.kind)}${item.email ? " · " + esc(item.email) : ""}${item.company ? " · " + esc(item.company) : ""}${item.category ? " · " + esc(item.category) : ""}${item.location ? " · " + esc(item.location) : ""}</p>
+      ${contactLine(item) ? `<p class="meta">${esc(contactLine(item))}</p>` : ""}
       <p>${esc(item.description || item.about || "")}</p>
+      ${item.story ? `<p><strong>Story:</strong> ${esc(item.story)}</p>` : ""}
       ${(item.website || item.link) ? `<p class="meta">Link (check before opening): ${safeUrl(item.website || item.link) ? `<a href="${esc(safeUrl(item.website || item.link))}" target="_blank" rel="noopener noreferrer">${esc(item.website || item.link)}</a>` : esc(item.website || item.link) + " (blocked: not https)"}</p>` : ""}
       ${item.collection === "companies" ? companyBadges(item) : ""}
       ${chips(item.benefits)}
@@ -617,7 +649,8 @@ function openEditListing() {
   setVal("location", alIslamListing.location);
   setVal("website", alIslamListing.website);
   setVal("contactEmail", alIslamListing.contactEmail);
-  setVal("about", alIslamListing.about);
+  setVal("ownerName", alIslamListing.ownerName); setVal("phone", alIslamListing.phone);
+  setVal("about", alIslamListing.about); setVal("story", alIslamListing.story);
   setVal("benefits", (alIslamListing.benefits || []).join(", "));
   $$('input[name="hiringStatus"]', f).forEach(r => { r.checked = r.value === alIslamListing.hiringStatus; });
   $$('input[name="paysEmployees"]', f).forEach(r => { r.checked = typeof alIslamListing.paysEmployees === "boolean" && r.value === String(alIslamListing.paysEmployees); });
@@ -641,7 +674,7 @@ async function saveEditListing(form) {
   })).filter(o => o.title && o.price);
   const data = {
     name: fd.get("name"), category: fd.get("category"), location: fd.get("location"),
-    website: safeUrl(fd.get("website")), contactEmail: fd.get("contactEmail"), about: fd.get("about"),
+    website: safeUrl(fd.get("website")), contactEmail: fd.get("contactEmail"), ownerName: fd.get("ownerName"), phone: fd.get("phone"), about: fd.get("about"), story: fd.get("story"),
     benefits: String(fd.get("benefits") || "").split(",").map(x => x.trim()).filter(x => BENEFITS.includes(x)).slice(0, 4),
     hiringStatus: fd.get("hiringStatus"), paysEmployees: fd.get("paysEmployees") === "true",
     directoryDescription: fd.get("directoryDescription"), directoryLink: safeUrl(fd.get("directoryLink")),
@@ -669,7 +702,8 @@ function openEditCompany(id) {
   const setVal = (name, value) => { f.querySelector(`[name="${name}"]`).value = value || ""; };
   setVal("name", company.name); setVal("category", company.category);
   setVal("location", company.location); setVal("website", company.website);
-  setVal("about", company.about || company.description);
+  setVal("ownerName", company.ownerName); setVal("contactEmail", company.contactEmail); setVal("phone", company.phone);
+  setVal("about", company.about || company.description); setVal("story", company.story);
   $$('input[name="hiringStatus"]', f).forEach(r => { r.checked = r.value === company.hiringStatus; });
   $$('input[name="paysEmployees"]', f).forEach(r => { r.checked = typeof company.paysEmployees === "boolean" && r.value === String(company.paysEmployees); });
   $$('input[name="benefit"]', f).forEach(i => { i.checked = (company.benefits || []).includes(i.value); });
@@ -686,11 +720,11 @@ async function saveEditCompany(form) {
   const fd = new FormData(form);
   const data = {
     name: fd.get("name"), category: fd.get("category"), location: fd.get("location"),
-    website: safeUrl(fd.get("website")), about: fd.get("about"), benefits: fd.getAll("benefit"),
+    website: safeUrl(fd.get("website")), ownerName: fd.get("ownerName"), contactEmail: fd.get("contactEmail"), phone: fd.get("phone"), about: fd.get("about"), story: fd.get("story"), benefits: fd.getAll("benefit"),
     hiringStatus: fd.get("hiringStatus"), paysEmployees: fd.get("paysEmployees") === "true",
     updatedAt: fb.fs.serverTimestamp()
   };
-  const sensitiveChanged = ["name", "website", "about", "hiringStatus", "paysEmployees"]
+  const sensitiveChanged = ["name", "website", "about", "story", "ownerName", "contactEmail", "phone", "hiringStatus", "paysEmployees"]
     .some(k => String(editingCompany[k] ?? "") !== String(data[k] ?? ""));
   const goesToReview = editingCompany.status === "approved" && sensitiveChanged;
   if (goesToReview || editingCompany.status === "rejected") data.status = "pending";
@@ -749,7 +783,7 @@ async function toggleSaved(id) {
 /* ---------------- Separate pages (hash routes) ---------------- */
 const ROUTES = {
   "home": "Home", "jobs": "Jobs", "companies": "Companies", "directory": "Directory",
-  "events": "Events & Courses", "products": "Products & Deals", "post-job": "Post a Job", "review": "Review Queue"
+  "events": "Events & Courses", "products": "Products & Deals", "post-job": "Post a Job", "review": "Review Queue", "messages": "Messages"
 };
 function currentRoute() {
   const h = location.hash.replace(/^#\/?/, "").split("?")[0];
@@ -773,6 +807,7 @@ function showPage() {
   $("#navToggle").textContent = "Menu";
   window.scrollTo({ top: 0 });
   if (route === "review" && isStaff()) loadReviewQueue();
+  if (route === "messages") { renderAccount(); renderConversations(); }
 }
 window.addEventListener("hashchange", showPage);
 
@@ -789,8 +824,8 @@ $("#signInBtn").addEventListener("click", () => openAuth("regular"));
 $("#heroSignInBtn")?.addEventListener("click", () => openAuth("create"));
 $("#signOutBtn").addEventListener("click", async () => {
   if (fb) await fb.authMod.signOut(fb.auth).catch(() => {});
-  currentUser = null; profile = null; mySubmissions = []; saved = new Set(); clearSavedStorage();
-  renderAccount(); renderMySubmissions(); renderJobs(); renderCompanies();
+  stopMessaging(); currentUser = null; profile = null; mySubmissions = []; saved = new Set(); clearSavedStorage(); renderConversations();
+  renderAccount(); renderMySubmissions(); renderJobs(); renderListing();
 });
 $$("[data-auth-tab]").forEach(btn => btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab)));
 $("#authClose").addEventListener("click", closeAuth);
@@ -866,9 +901,10 @@ $("#postJobForm").addEventListener("submit", async e => {
 $("#addCompanyForm").addEventListener("submit", async e => {
   e.preventDefault();
   const fd = new FormData(e.target);
+  if (!validEmail(fd.get("contactEmail"))) { setFormMsg($("#addCompanyMsg"), "Contact email does not look right.", "error"); return; }
   const ok = await submitPending("companies", {
     name: fd.get("name"), category: fd.get("category"), location: fd.get("location"),
-    website: safeUrl(fd.get("website")), about: fd.get("about"), benefits: fd.getAll("benefit"),
+    website: safeUrl(fd.get("website")), ownerName: fd.get("ownerName"), contactEmail: fd.get("contactEmail"), phone: fd.get("phone"), about: fd.get("about"), story: fd.get("story"), benefits: fd.getAll("benefit"),
     hiringStatus: fd.get("hiringStatus"), paysEmployees: fd.get("paysEmployees") === "true"
   }, $("#addCompanyMsg"), "Company submitted for review. It will appear publicly only after approval.");
   if (ok) e.target.reset();
@@ -876,9 +912,10 @@ $("#addCompanyForm").addEventListener("submit", async e => {
 $("#addDirectoryForm").addEventListener("submit", async e => {
   e.preventDefault();
   const fd = new FormData(e.target);
+  if (!validEmail(fd.get("contactEmail"))) { setFormMsg($("#addDirectoryMsg"), "Contact email does not look right.", "error"); return; }
   const ok = await submitPending("directory", {
     name: fd.get("name"), category: fd.get("category"), location: fd.get("location"),
-    link: safeUrl(fd.get("link")), description: fd.get("description")
+    link: safeUrl(fd.get("link")), ownerName: fd.get("ownerName"), contactEmail: fd.get("contactEmail"), phone: fd.get("phone"), description: fd.get("description"), story: fd.get("story")
   }, $("#addDirectoryMsg"), "Directory listing submitted for review. It will appear publicly only after approval.");
   if (ok) e.target.reset();
 });
@@ -953,13 +990,217 @@ document.addEventListener("change", async e => {
   }
 });
 
+
+/* ---------------- Company profile + Messaging (V11) ---------------- */
+function openCompanyProfile(id) {
+  const c = id === "al-islam-md" ? { ...alIslamListing }
+    : approvedCompanies.find(x => x.id === id) || mySubmissions.find(s => s.collection === "companies" && s.id === id);
+  if (!c) return;
+  const offers = c.id === "al-islam-md" ? (alIslamListing.offers || []) : (c.offers || []);
+  $("#modalBody").innerHTML = `
+    ${badge(c)}
+    <h3 id="modalTitle">${esc(c.name)}</h3>
+    <p class="meta">${esc(c.category || "")} · ${esc(c.location || "")}</p>
+    ${companyBadges(c)}
+    ${c.ownerName ? `<p><strong>Owner:</strong> ${esc(c.ownerName)}</p>` : ""}
+    ${c.contactEmail ? `<p><strong>Contact email:</strong> ${esc(c.contactEmail)}</p>` : ""}
+    ${c.phone ? `<p><strong>Phone:</strong> ${esc(c.phone)}</p>` : ""}
+    ${safeUrl(c.website) ? `<p><strong>Website:</strong> <a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener noreferrer">${esc(c.website)}</a></p>` : ""}
+    <h4>About</h4><p>${esc(c.about || c.description || "")}</p>
+    ${c.story ? `<h4>Our story</h4><p>${esc(c.story)}</p>` : ""}
+    ${chips(c.benefits)}
+    ${offers.length ? `<h4>Offers</h4>` + offers.map(o => `<p><strong>${esc(o.title)}</strong> — ${esc(o.price)}<br>${esc(o.description || "")}</p>`).join("") : ""}
+    <div class="actions">
+      ${extLink(c.website, "Visit website")}
+      ${messageBtn({ ...c, _ctxType: "company", _ctxTitle: c.name })}
+      ${c.id === "al-islam-md" ? messageBtn({ id: "website-order", ownerUid: FOUNDER_OWNER_UID, ownerName: alIslamListing.ownerName || "Dawud Ehtasham", name: "Al-Islam MD", _ctxType: "website-order", _ctxTitle: "Website order" }, "Message about website order") : ""}
+    </div>`;
+  $("#jobModal").hidden = false;
+  $("#modalClose").focus();
+}
+
+let composeTarget = null;
+function openCompose(btn) {
+  const to = btn.dataset.to;
+  if (!requireSignedIn($("#messagesMsg"))) return;
+  if (to === currentUser.uid) return;
+  composeTarget = {
+    to, contextType: btn.dataset.contextType || "company",
+    contextId: btn.dataset.contextId || "", contextTitle: btn.dataset.contextTitle || "",
+    recipientName: btn.dataset.recipientName || "Business owner"
+  };
+  $("#composeTitle").textContent = composeTarget.contextType === "website-order"
+    ? "Message about website order" : "Message " + composeTarget.recipientName;
+  $("#composeContext").textContent = composeTarget.contextTitle
+    ? "About: " + composeTarget.contextTitle : "";
+  const f = $("#composeForm");
+  f.reset();
+  f.querySelector('[name="subject"]').value = composeTarget.contextType === "website-order"
+    ? "Website order: " + composeTarget.contextTitle
+    : "About " + (composeTarget.contextTitle || "your listing");
+  f.querySelector('[name="text"]').value = composeTarget.contextType === "website-order"
+    ? "Assalamu alaikum, I would like to order / ask about this website offer. Please tell me the next steps."
+    : "";
+  setFormMsg($("#composeMsg"), "");
+  $("#jobModal").hidden = true;
+  $("#composeModal").hidden = false;
+  f.querySelector('[name="text"]').focus();
+}
+function closeCompose() { $("#composeModal").hidden = true; composeTarget = null; }
+
+const convoIdFor = (to, contextType, contextId) =>
+  [currentUser.uid, to].sort().join("_") + "__" + contextType + "__" + String(contextId || "general").replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
+
+async function sendCompose(form) {
+  const msg = $("#composeMsg");
+  if (!composeTarget || !requireSignedIn(msg)) return;
+  const fd = new FormData(form);
+  const subject = String(fd.get("subject") || "").trim().slice(0, 160);
+  const text = String(fd.get("text") || "").trim().slice(0, 2000);
+  if (!subject || !text) { setFormMsg(msg, "Please write a subject and message.", "error"); return; }
+  const id = convoIdFor(composeTarget.to, composeTarget.contextType, composeTarget.contextId);
+  const convoRef = fb.fs.doc(fb.db, "conversations", id);
+  msg.textContent = "Sending…";
+  try {
+    const existing = await fb.fs.getDoc(convoRef).catch(() => null);
+    // Create conversation first (rules check the parent for messages),
+    // then add the message. Sequential, not a batch.
+    if (!existing || !existing.exists()) {
+      await fb.fs.setDoc(convoRef, {
+        participants: [currentUser.uid, composeTarget.to],
+        starterUid: currentUser.uid, recipientUid: composeTarget.to,
+        starterName: profile?.name || currentUser.displayName || "RizqBoard user",
+        recipientName: composeTarget.recipientName,
+        contextType: composeTarget.contextType, contextId: composeTarget.contextId,
+        contextTitle: composeTarget.contextTitle, subject,
+        lastMessage: text.slice(0, 200), lastSenderUid: currentUser.uid,
+        readBy: [currentUser.uid],
+        createdAt: fb.fs.serverTimestamp(), updatedAt: fb.fs.serverTimestamp()
+      });
+    } else {
+      await fb.fs.updateDoc(convoRef, {
+        lastMessage: text.slice(0, 200), lastSenderUid: currentUser.uid,
+        readBy: [currentUser.uid], updatedAt: fb.fs.serverTimestamp()
+      });
+    }
+    await fb.fs.addDoc(fb.fs.collection(fb.db, "conversations", id, "messages"), {
+      senderUid: currentUser.uid, text, createdAt: fb.fs.serverTimestamp()
+    });
+    setFormMsg(msg, "Message sent inside RizqBoard. Replies appear in Messages.", "success");
+    setTimeout(() => { closeCompose(); location.hash = "#/messages"; openThread(id); }, 700);
+  } catch (err) { setFormMsg(msg, friendlyError(err), "error"); }
+}
+
+function stopMessaging() {
+  if (unsubConversations) { unsubConversations(); unsubConversations = null; }
+  if (unsubThread) { unsubThread(); unsubThread = null; }
+  conversations = []; activeConversationId = null;
+  const b = $("#unreadBadge"); if (b) b.hidden = true;
+}
+function subscribeConversations() {
+  if (!fb || !currentUser) return;
+  if (unsubConversations) unsubConversations();
+  const q = fb.fs.query(fb.fs.collection(fb.db, "conversations"),
+    fb.fs.where("participants", "array-contains", currentUser.uid));
+  unsubConversations = fb.fs.onSnapshot(q, snap => {
+    conversations = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => tsValue(b.updatedAt) - tsValue(a.updatedAt));
+    renderConversations();
+  }, err => { console.warn("Conversations load failed", err); const m = $("#messagesMsg"); if (m) m.textContent = friendlyError(err); });
+}
+const isUnread = c => currentUser && c.lastSenderUid !== currentUser.uid && !(c.readBy || []).includes(currentUser.uid);
+function renderConversations() {
+  const unread = conversations.filter(isUnread).length;
+  const b = $("#unreadBadge");
+  if (b) { b.hidden = unread === 0; b.textContent = unread > 99 ? "99+" : String(unread); }
+  const list = $("#conversationList"); if (!list) return;
+  $("#noConversations").hidden = conversations.length > 0 || !currentUser;
+  list.innerHTML = conversations.map(c => {
+    const other = c.starterUid === currentUser?.uid ? c.recipientName : c.starterName;
+    return `<button type="button" class="conversation-item${c.id === activeConversationId ? " active" : ""}${isUnread(c) ? " unread" : ""}" data-conversation="${esc(c.id)}">
+      <strong>${esc(other || "RizqBoard user")}</strong>${isUnread(c) ? ` <span class="badge hiring">New</span>` : ""}
+      <span>${esc(c.subject || c.contextTitle || "")}</span>
+      <small>${esc(c.lastMessage || "")}</small>
+    </button>`;
+  }).join("");
+}
+async function openThread(id) {
+  if (!currentUser || !fb) return;
+  activeConversationId = id;
+  renderConversations();
+  const c = conversations.find(x => x.id === id);
+  const other = c ? (c.starterUid === currentUser.uid ? c.recipientName : c.starterName) : "Conversation";
+  $("#threadTitle").textContent = other || "Conversation";
+  $("#threadContext").textContent = c ? [c.subject, c.contextTitle].filter(Boolean).join(" · ") : "";
+  $("#replyForm").hidden = false;
+  if (unsubThread) unsubThread();
+  const q = fb.fs.query(fb.fs.collection(fb.db, "conversations", id, "messages"),
+    fb.fs.orderBy("createdAt", "asc"));
+  unsubThread = fb.fs.onSnapshot(q, snap => {
+    const box = $("#threadMessages");
+    box.innerHTML = snap.docs.map(d => {
+      const m = d.data();
+      const mine = m.senderUid === currentUser.uid;
+      return `<div class="thread-msg ${mine ? "mine" : "theirs"}"><p>${esc(m.text)}</p></div>`;
+    }).join("") || `<p class="empty">No messages yet.</p>`;
+    box.scrollTop = box.scrollHeight;
+  }, err => { $("#threadMessages").textContent = friendlyError(err); });
+  if (c && isUnread(c)) {
+    try {
+      await fb.fs.updateDoc(fb.fs.doc(fb.db, "conversations", id), {
+        readBy: fb.fs.arrayUnion(currentUser.uid), updatedAt: fb.fs.serverTimestamp()
+      });
+    } catch (err) { console.warn("Mark read failed", err); }
+  }
+}
+async function sendReply(form) {
+  const msg = $("#replyMsg");
+  if (!activeConversationId || !requireSignedIn(msg)) return;
+  const fd = new FormData(form);
+  const text = String(fd.get("text") || "").trim().slice(0, 2000);
+  if (!text) return;
+  try {
+    const batch = fb.fs.writeBatch(fb.db);
+    batch.set(fb.fs.doc(fb.fs.collection(fb.db, "conversations", activeConversationId, "messages")), {
+      senderUid: currentUser.uid, text, createdAt: fb.fs.serverTimestamp()
+    });
+    batch.update(fb.fs.doc(fb.db, "conversations", activeConversationId), {
+      lastMessage: text.slice(0, 200), lastSenderUid: currentUser.uid,
+      readBy: [currentUser.uid], updatedAt: fb.fs.serverTimestamp()
+    });
+    await batch.commit();
+    form.reset(); setFormMsg(msg, "Reply sent.", "success");
+  } catch (err) { setFormMsg(msg, friendlyError(err), "error"); }
+}
+document.addEventListener("click", e => {
+  const mb = e.target.closest("[data-message]");
+  if (mb) { openCompose(mb); return; }
+  if (e.target.closest("[data-message-alislam]")) {
+    openCompose({ dataset: { to: FOUNDER_OWNER_UID, contextType: "company", contextId: "al-islam-md", contextTitle: "Al-Islam MD", recipientName: alIslamListing.ownerName || "Dawud Ehtasham" } });
+    return;
+  }
+  const vc = e.target.closest("[data-view-company]");
+  if (vc) { openCompanyProfile(vc.dataset.viewCompany); return; }
+  const conv = e.target.closest("[data-conversation]");
+  if (conv) { openThread(conv.dataset.conversation); return; }
+  if (e.target.closest("[data-open-auth]")) openAuth("regular");
+});
+$("#composeClose")?.addEventListener("click", closeCompose);
+$("#composeModal")?.addEventListener("click", e => { if (e.target.id === "composeModal") closeCompose(); });
+$("#composeForm")?.addEventListener("submit", e => { e.preventDefault(); sendCompose(e.target); });
+$("#replyForm")?.addEventListener("submit", e => { e.preventDefault(); sendReply(e.target); });
+$("#refreshMessages")?.addEventListener("click", () => { subscribeConversations(); renderConversations(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeCompose(); });
+
+
 /* ---------------- Guided Tour ---------------- */
 const TOUR_STEPS = [
   { route: "home", selector: "#mainNav", mobileSelector: "#navToggle", title: "Assalamu alaikum, welcome to RizqBoard", body: "Every option has its own page on top: Home, Jobs, Companies, Directory, Events & Courses, Products & Deals, and Post a Job." },
   { route: "jobs", selector: "#jobFilters", title: "Find prayer-friendly jobs", body: "Search approved jobs and filter by Jumu'ah time, prayer breaks, Eid off, and halal workplace. Save jobs you like." },
   { route: "companies", selector: "#hiringOnly", title: "Companies: hiring and pay", body: "Company cards show Hiring / Not hiring and Pays employees / Does not pay employees badges. Tick Hiring only to see companies that are hiring." },
   { route: "directory", selector: "#directoryList", title: "Business directory", body: "Find approved masjids, madrasahs, schools, shops, developers, and services for the Ummah." },
-  { route: "products", selector: "#dealList", title: "Products & Deals", body: "Real offers from Al-Islam MD, like business websites, school and madrasah websites, and the Developing Webskill Course." },
+  { route: "products", selector: "#dealList", title: "Products & Deals", body: "Real offers from Al-Islam MD. Tap Message about website order to ask about a website inside RizqBoard." },
+  { route: "messages", selector: "#messagesNav", mobileSelector: "#navToggle", title: "Messages inbox", body: "Message business owners about jobs, listings, and website orders. Replies stay inside RizqBoard — no email is sent." },
   { route: "post-job", selector: "#postJobForm", title: "Post a job or listing", body: "Submit a job, company, directory listing, or event. Business listings are reviewed by Al-Islam MD before they go public." },
   { route: "home", selector: "#signInBtn", fallback: "#signOutBtn", mobileSelector: "#heroSignInBtn", title: "Accounts are instant", body: "Use Regular sign in or Create account — no approval needed. Employee sign in is only for approved Al-Islam MD employees and admins." },
   { route: "review", selector: "#reviewNav", staffOnly: true, title: "Review Queue", body: "Employees and admins approve or reject pending business listings here. Approved listings become public." },
