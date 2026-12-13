@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// RizqBoard Firestore security rules (v13).
+// RizqBoard Firestore security rules (v15).
 // (Legacy Firebase project ID ummahworks-al-islam-md is unchanged.)
 // Accounts are instant: regular sign-in and Google sign-in need no
 // approval. Business listings (jobs, companies, directory, events) are
@@ -13,6 +13,11 @@ rules_version = '2';
 // owner + admin only. Approved-company sensitive edits go back to
 // pending review. Links must be https:// or empty.
 // Public sees APPROVED business listings only.
+// V15: Founder lock is UID+email (UID cannot be spoofed); email_verified
+// is not required to KEEP Founder, so unverified Founder profile/saved-job
+// updates are not blocked. Owner updates validate changed keys, so legacy
+// extra fields on a doc do not block every edit. Conversation get on a
+// missing doc returns not-exists instead of permission-denied.
 // V13: signed-in profile management (headline/bio/skills/visibility)
 // + publicProfiles (owner-written, public read, contact only if shown).
 // V11: rich profiles (ownerName/contactEmail/phone/story) and private
@@ -43,8 +48,7 @@ service cloud.firestore {
       return signedIn()
         && uid() == 'xs8uSBVKwKVrlALHPouJOaHKi2h2'
         && request.auth.token.email is string
-        && request.auth.token.email.lower() == 'dawude627@gmail.com'
-        && request.auth.token.email_verified == true;
+        && request.auth.token.email.lower() == 'dawude627@gmail.com';
     }
     function validAccountType(data) {
       return data.accountType in ['Job seeker', 'Employer', 'Business', 'Student']
@@ -156,21 +160,22 @@ service cloud.firestore {
 
       allow update: if (isAdmin()
             && request.resource.data.email == resource.data.email
-            && request.resource.data.keys().hasOnly([
-              'name', 'email', 'accountType', 'role', 'status',
-              'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'createdAt', 'updatedAt'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name', 'accountType', 'role', 'status',
+              'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'updatedAt'
             ])
             && validAccountTypeAdmin(request.resource.data, userId))
         || (signedIn() && uid() == userId
             && validAccountType(request.resource.data)
-            && request.resource.data.keys().hasOnly([
-              'name', 'email', 'accountType', 'role', 'status',
-              'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'createdAt', 'updatedAt'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name', 'accountType',
+              'savedJobIds', 'headline', 'bio', 'location', 'skills', 'website', 'contactEmail', 'phone', 'publicProfile', 'showContactEmail', 'showPhone', 'updatedAt'
             ])
             && str(request.resource.data, 'name', 120)
             && validUserProfileFields(request.resource.data)
-            && request.resource.data.savedJobIds is list
-            && request.resource.data.savedJobIds.size() <= 200
+            && (!('savedJobIds' in request.resource.data)
+                || (request.resource.data.savedJobIds is list
+                    && request.resource.data.savedJobIds.size() <= 200))
             && !request.resource.data.diff(resource.data).affectedKeys()
                  .hasAny(['email', 'role', 'status', 'createdAt']))
         || (signedIn() && uid() == userId
@@ -240,15 +245,11 @@ service cloud.firestore {
         && str(request.resource.data, 'about', 5000)
         && validProfileFields(request.resource.data)
         && request.resource.data.updatedAt == request.time
-        && request.resource.data.keys().hasOnly([
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'category', 'location', 'website', 'about', 'benefits',
           'ownerName', 'contactEmail', 'phone', 'story',
-          'hiringStatus', 'paysEmployees',
-          'ownerUid', 'status', 'createdAt', 'updatedAt',
-          'reviewedBy', 'reviewedAt'
+          'hiringStatus', 'paysEmployees', 'status', 'updatedAt'
         ])
-        && !request.resource.data.diff(resource.data).affectedKeys()
-             .hasAny(['ownerUid', 'createdAt', 'reviewedBy', 'reviewedAt'])
         && (
           (resource.data.status == 'approved'
             && request.resource.data.status == 'approved'
@@ -315,7 +316,7 @@ service cloud.firestore {
 
     // ---------- Official site listings (Al-Islam MD) ----------
     match /siteListings/{listingId} {
-      allow get: if resource.data.status == 'approved' || isAdmin();
+      allow get: if resource == null || resource.data.status == 'approved' || isAdmin();
       allow list: if isAdmin();
       allow create, update: if isAdmin()
         && listingId == 'al-islam-md'
@@ -383,7 +384,8 @@ service cloud.firestore {
         return signedIn() && data.participants is list
           && uid() in data.participants;
       }
-      allow get, list: if isParticipant(resource.data);
+      allow get: if resource == null || isParticipant(resource.data);
+      allow list: if isParticipant(resource.data);
       allow create: if hasApprovedProfile()
         && request.resource.data.starterUid == uid()
         && request.resource.data.recipientUid is string

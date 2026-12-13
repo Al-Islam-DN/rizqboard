@@ -126,6 +126,7 @@ const companyBadges = c => {
 };
 const isOwnCompany = c => Boolean(currentUser && c.ownerUid === currentUser.uid && c.id !== "al-islam-md");
 const validEmail = e => !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).trim());
+const clampStr = (v, n) => String(v ?? "").trim().slice(0, n);
 const contactLine = c => [c.ownerName ? `Owner: ${c.ownerName}` : "", c.contactEmail || "", c.phone || ""].filter(Boolean).join(" · ");
 const recipientFor = item => (item && item.ownerUid) || FOUNDER_OWNER_UID;
 const messageBtn = (item, label = "Message owner") => {
@@ -229,8 +230,8 @@ function openJob(id) {
     const fd = new FormData(e.target);
     try {
       await fb.fs.addDoc(fb.fs.collection(fb.db, "applications"), {
-        jobId: j.id, jobTitle: j.title, applicantUid: currentUser.uid,
-        name: fd.get("name"), email: fd.get("email"), message: fd.get("message"),
+        jobId: clampStr(j.id,200), jobTitle: clampStr(j.title,200), applicantUid: currentUser.uid,
+        name: clampStr(fd.get("name"),120), email: clampStr(fd.get("email"),200), message: clampStr(fd.get("message"),5000),
         status: "pending", createdAt: fb.fs.serverTimestamp()
       });
       setFormMsg(msg, "Application submitted. Jazakumullah khayran!", "success");
@@ -400,7 +401,7 @@ function friendlyError(err) {
     "auth/operation-not-allowed": "That sign-in method is not enabled yet in Firebase. Please tell Al-Islam MD admin.",
     "auth/popup-closed-by-user": "Google sign-in was closed before finishing.",
     "auth/unauthorized-domain": "This website domain is not authorized in Firebase yet. Admin: add al-islam-dn.github.io in Authentication settings.",
-    "permission-denied": "Permission denied. Firestore rules may need to be published, or this action needs employee/admin access.",
+    "permission-denied": "Permission denied by Firestore rules. If you are the Founder/admin, the latest rules may still need publishing in Firebase Console.",
     "unavailable": "Firebase is temporarily unavailable. Please try again in a moment."
   };
   return map[code] || err?.message || "Something went wrong. Please try again.";
@@ -785,8 +786,11 @@ async function saveEditCompany(form) {
 async function submitPending(collectionName, data, msgEl, successText) {
   if (!requireSignedIn(msgEl)) return false;
   try {
+    const limits = { title:160, company:160, name:160, location:160, category:80, type:40, salary:80, price:80, when:160, where:160, description:5000, about:5000, story:5000, ownerName:120, contactEmail:200, phone:40, website:500, link:500 };
+    const clean = { ...data };
+    for (const [k, n] of Object.entries(limits)) if (typeof clean[k] === "string") clean[k] = clean[k].trim().slice(0, n);
     await fb.fs.addDoc(fb.fs.collection(fb.db, collectionName), {
-      ...data,
+      ...clean,
       ownerUid: currentUser.uid,
       status: "pending",
       createdAt: fb.fs.serverTimestamp(),
@@ -972,7 +976,7 @@ $("#alertForm").addEventListener("submit", async e => {
   const fd = new FormData(e.target);
   try {
     await fb.fs.addDoc(fb.fs.collection(fb.db, "jobAlerts"), {
-      ownerUid: currentUser.uid, email: fd.get("email"), keywords: fd.get("keywords"),
+      ownerUid: currentUser.uid, email: clampStr(fd.get("email"),200), keywords: clampStr(fd.get("keywords"),500),
       status: "active", createdAt: fb.fs.serverTimestamp()
     });
     setFormMsg(msg, "Job alert saved to your account.", "success");
@@ -1014,7 +1018,7 @@ document.addEventListener("change", async e => {
   if (msg) msg.textContent = "Saving…";
   try {
     await fb.fs.updateDoc(fb.fs.doc(fb.db, "users", currentUser.uid), {
-      accountType: nextType, updatedAt: fb.fs.serverTimestamp()
+      accountType: nextType, savedJobIds: Array.isArray(profile?.savedJobIds) ? profile.savedJobIds.slice(0,200) : [...saved].slice(0,200), updatedAt: fb.fs.serverTimestamp()
     });
     if (profile) profile.accountType = nextType;
     renderAccount();
@@ -1105,10 +1109,10 @@ async function sendCompose(form) {
       await fb.fs.setDoc(convoRef, {
         participants: [currentUser.uid, composeTarget.to],
         starterUid: currentUser.uid, recipientUid: composeTarget.to,
-        starterName: profile?.name || currentUser.displayName || "RizqBoard user",
-        recipientName: composeTarget.recipientName,
-        contextType: composeTarget.contextType, contextId: composeTarget.contextId,
-        contextTitle: composeTarget.contextTitle, subject,
+        starterName: clampStr(profile?.name || currentUser.displayName || "RizqBoard user",120) || "RizqBoard user",
+        recipientName: clampStr(composeTarget.recipientName,120) || "Business owner",
+        contextType: composeTarget.contextType, contextId: clampStr(composeTarget.contextId,200),
+        contextTitle: clampStr(composeTarget.contextTitle,200), subject,
         lastMessage: text.slice(0, 200), lastSenderUid: currentUser.uid,
         readBy: [currentUser.uid],
         createdAt: fb.fs.serverTimestamp(), updatedAt: fb.fs.serverTimestamp()
@@ -1303,6 +1307,7 @@ async function saveProfile(form){
     website:safeUrl(website), contactEmail:String(fd.get("contactEmail")||"").trim().slice(0,200),
     phone:String(fd.get("phone")||"").trim().slice(0,40),
     publicProfile:Boolean(fd.get("publicProfile")), showContactEmail:Boolean(fd.get("showContactEmail")), showPhone:Boolean(fd.get("showPhone")),
+    savedJobIds:Array.isArray(profile?.savedJobIds)?profile.savedJobIds.slice(0,200):[...saved].slice(0,200),
     updatedAt:fb.fs.serverTimestamp()
   };
   msg.textContent="Saving profile…";
@@ -1320,7 +1325,7 @@ async function saveProfile(form){
     } else { await fb.fs.deleteDoc(pubRef).catch(()=>{}); }
     renderAccount(); renderProfile();
     setFormMsg(msg,"Profile saved.","success");
-  }catch(err){setFormMsg(msg,friendlyError(err)+" If this says permission denied, the V13 Firestore rules still need publishing.","error");}
+  }catch(err){setFormMsg(msg,friendlyError(err),"error");}
 }
 async function openOwnerProfile(uid,fallbackName){
   $("#modalBody").innerHTML=`<h3 id="modalTitle">${esc(fallbackName||"Owner profile")}</h3><p class="meta">Loading public profile…</p>`;
