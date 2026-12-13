@@ -20,6 +20,8 @@ python3 -m http.server 8000
 
 ## What's inside
 
+- **Professional layout (V12, asset v2026.12.12.12)** — clean topbar + white header/nav, emerald hero with search and trust row, browse-by-category tiles, how-it-works steps, featured-employers strip, consistent cards/buttons/typography, mobile responsive. Original RizqBoard emerald/gold identity and copy; job-board structure only, no third-party assets/text.
+
 - **Real accounts (Firebase Auth + Firestore)** — Regular sign in, Employee sign in, and Create account (Job seeker / Employer / Business / Student; Founder is owner-only for dawude627@gmail.com only for now — add al-islam-md@agentmail.to later after Dawud creates that account himself — enforced in UI and Firestore rules, and is not a public signup choice; signed-in users can change account type in the account banner without changing role/status), email/password plus Google.
 - **Business listings reviewed before public** — account creation, regular sign-in, and Google sign-in need no approval; new accounts start `approved`. Jobs, companies, directory listings, and events start `pending`. Only `approved` business listings are shown publicly. Approved employees/admins get a Review Queue for pending business listings only.
 - **Employee sign in** — same Firebase login, but the account must have `role` employee/admin and `status` approved, otherwise it is signed back out with an explanation.
