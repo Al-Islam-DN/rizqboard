@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="RizqBoard — Halal jobs, Muslim businesses, and barakah">
 <meta name="twitter:description" content="Prayer-friendly jobs, Muslim companies, a business directory, events, and courses. By Al-Islam MD.">
-<link rel="stylesheet" href="styles.css?v=2026.12.12.13">
+<link rel="stylesheet" href="styles.css?v=2026.12.12.14">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23052e22'/%3E%3Cpath d='M20 50V14h16v8H28v6h8v8h-8v14zM36 14h8v14h-8zM34 36l10 14h-10l-8-14z' fill='%23d4af37'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -39,7 +39,7 @@
       <a href="#/profile" data-route-link="profile" id="profileNav" hidden>Profile</a>
       <a href="#/review" data-route-link="review" id="reviewNav" hidden>Review Queue</a>
       <button class="nav-signin" id="tourBtn" type="button">Tour</button>
-      <button class="nav-signin" id="signInBtn" type="button">Sign in</button>
+      <button class="nav-signin" id="signInBtn" type="button" data-auth-only hidden>Sign in</button>
       <button class="nav-signin" id="signOutBtn" type="button" hidden>Sign out</button>
       <a href="#/post-job" data-route-link="post-job" class="nav-cta">Post a Job</a>
     </nav>
@@ -57,7 +57,7 @@
     <div>
       <p class="eyebrow">By Al-Islam MD · Muslim Developers</p>
       <h1>Jobs, businesses, and barakah for the Ummah.</h1>
-      <p class="hero-copy">Find prayer-friendly work, discover Muslim companies, list your masjid, madrasah, school, shop, or service — all in one place. Accounts are instant. Business listings are reviewed before they go public.</p>
+      <p class="hero-copy" id="heroCopy">Find prayer-friendly work, discover Muslim companies, list your masjid, madrasah, school, shop, or service — all in one place. Accounts are instant. Business listings are reviewed before they go public.</p>
       <form class="hero-search" id="heroSearch" role="search">
         <div>
           <label for="heroKeyword">Keyword</label>
@@ -70,8 +70,11 @@
         <button class="btn btn-gold" type="submit">Search jobs</button>
       </form>
       <div class="hero-actions">
-        <a class="btn btn-outline-light" href="#/post-job">I am hiring</a>
-        <button class="btn btn-outline-light" id="heroSignInBtn" type="button">Create account</button>
+        <a class="btn btn-outline-light" id="heroHiringBtn" href="#/post-job" data-auth-only hidden>I am hiring</a>
+        <button class="btn btn-outline-light" id="heroSignInBtn" type="button" data-auth-only hidden>Create account</button>
+        <a class="btn btn-gold" href="#/profile" data-signed-in-only hidden>My Profile</a>
+        <a class="btn btn-outline-light" href="#/messages" data-signed-in-only hidden>Messages</a>
+        <a class="btn btn-outline-light" href="#/post-job" data-signed-in-only hidden>Post a Job</a>
         <span class="saved-pill" aria-live="polite">Saved jobs: <strong id="savedCount">0</strong></span>
       </div>
       <p class="popular-searches">Popular: <a href="#/jobs">Teacher</a> <a href="#/jobs">Remote</a> <a href="#/companies">Hiring companies</a> <a href="#/directory">Masjids &amp; schools</a></p>
@@ -114,6 +117,7 @@
       <a class="category-tile" href="#/events"><span aria-hidden="true">🎓</span><strong>Events &amp; Courses</strong><small>Learn and grow</small></a>
       <a class="category-tile" href="#/products"><span aria-hidden="true">🛍️</span><strong>Products &amp; Deals</strong><small>Real offers, website orders</small></a>
       <a class="category-tile" href="#/messages"><span aria-hidden="true">💬</span><strong>Messages</strong><small>Reach owners directly</small></a>
+      <a class="category-tile" href="#/profile" data-signed-in-only hidden><span aria-hidden="true">👤</span><strong>My Profile</strong><small>Listings, saved jobs, settings</small></a>
     </div>
   </div>
 </section>
@@ -143,6 +147,7 @@
       <article class="card"><h3>Events &amp; Courses</h3><p>Learn, meet, and grow with the Ummah.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/events">Open Events page</a></div></article>
       <article class="card"><h3>Products &amp; Deals</h3><p>Real offers from Al-Islam MD.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/products">Open Products page</a></div></article>
       <article class="card"><h3>Messages</h3><p>Message business owners about jobs and website orders, in-site.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/messages">Open Messages</a></div></article>
+      <article class="card" data-signed-in-only hidden><h3>My Profile</h3><p>Manage your profile, listings, saved jobs, and alerts.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/profile">Open Profile</a></div></article>
       <article class="card"><h3>Post a Job</h3><p>Submit a job or business listing for review.</p><div class="actions"><a class="btn btn-gold btn-small" href="#/post-job">Open Post a Job page</a></div></article>
     </div>
   </div>
@@ -225,7 +230,7 @@
 <section class="section page" data-page="post-job" id="post-job" hidden>
   <div class="wrap">
     <p class="eyebrow dark">For employers and community</p><h2>Submit for review</h2>
-    <p class="section-copy">Sign in first, then submit. Business listings are reviewed before going public, so nothing appears publicly until an Al-Islam MD employee or admin approves it.</p>
+    <p class="section-copy" id="postJobIntro">Sign in first, then submit. Business listings are reviewed before going public, so nothing appears publicly until an Al-Islam MD employee or admin approves it.</p>
     <div class="two-col">
       <form id="postJobForm" class="panel-form">
         <h3>Post a job</h3>
@@ -310,7 +315,7 @@
 <section class="section page" data-page="messages" id="messages" hidden>
   <div class="wrap">
     <p class="eyebrow dark">Inbox</p><h2>Messages</h2>
-    <p class="section-copy">Message business owners and accounts about jobs, listings, and website orders. Messages stay inside RizqBoard — no email is sent. Sign in to read and reply.</p>
+    <p class="section-copy">Message business owners and accounts about jobs, listings, and website orders. Messages stay inside RizqBoard — no email is sent.<span data-auth-only hidden> Sign in to read and reply.</span></p>
     <p class="empty" id="messagesGuard" hidden>Please sign in to see your messages. <button class="btn btn-gold btn-small" type="button" data-open-auth>Sign in</button></p>
     <div class="messages-layout" id="messagesLayout" hidden>
       <div>
@@ -404,11 +409,11 @@
   <div class="wrap two-col">
     <div>
       <p class="eyebrow dark">Job alerts</p><h2>Never miss a prayer-friendly job</h2>
-      <p class="section-copy">Sign in to save alerts to your account. Email sending will be added after launch.</p>
+      <p class="section-copy" id="alertIntro">Sign in to save alerts to your account. Email sending will be added after launch.</p>
       <form id="alertForm" class="panel-form">
         <label>Email <input name="email" type="email" required placeholder="you@example.com"></label>
         <label>Keywords <input name="keywords" placeholder="teacher, remote, developer"></label>
-        <button class="btn btn-gold" type="submit">Save job alert</button>
+        <button class="btn btn-gold" type="submit">Save job alert</button> <a class="btn btn-emerald" href="#/profile" id="manageAlertsLink" data-signed-in-only hidden>Manage my alerts</a>
         <p class="form-msg" id="alertMsg" aria-live="polite"></p>
       </form>
     </div>
@@ -417,10 +422,10 @@
       <details><summary>Is RizqBoard free?</summary><p>Yes. Browsing approved jobs and saving jobs are free.</p></details>
       <details><summary>What does prayer-friendly mean?</summary><p>Employers can tag Jumu'ah time, prayer breaks, Eid off, and halal workplace so job seekers can filter for what matters.</p></details>
       <details><summary>Why is my business listing not public yet?</summary><p>Business listings are reviewed before going public. After you submit a job, company, directory listing, or event, an Al-Islam MD employee or admin approves or rejects it. Your account itself needs no approval.</p></details>
-      <details><summary>Who can use Employee sign in?</summary><p>Only approved Al-Islam MD employees and admins. Regular users should use Regular sign in.</p></details>
-      <details><summary>How do I list my business?</summary><p>Create a free account (no approval needed), sign in, and submit your company or directory listing for review.</p></details>
-      <details><summary>How do I message a business owner?</summary><p>Sign in, then tap “Message owner” on a company, job, directory listing, or “Message about website order” on a product. Replies appear in your Messages inbox inside RizqBoard — no email is sent.</p></details>
-      <details><summary>How do I manage my profile?</summary><p>Sign in and open Profile to edit your headline, bio, skills, location, website, contact visibility, saved jobs, listings, applications, alerts, and account settings.</p></details>
+      <details data-auth-only hidden><summary>Who can use Employee sign in?</summary><p>Only approved Al-Islam MD employees and admins. Regular users should use Regular sign in.</p></details>
+      <details data-auth-only hidden><summary>How do I list my business?</summary><p>Create a free account (no approval needed), sign in, and submit your company or directory listing for review.</p></details>
+      <details data-auth-only hidden><summary>How do I message a business owner?</summary><p>Sign in, then tap “Message owner” on a company, job, directory listing, or “Message about website order” on a product. Replies appear in your Messages inbox inside RizqBoard — no email is sent.</p></details>
+      <details data-auth-only hidden><summary>How do I manage my profile?</summary><p>Sign in and open Profile to edit your headline, bio, skills, location, website, contact visibility, saved jobs, listings, applications, alerts, and account settings.</p></details>
       <details><summary>Who built RizqBoard?</summary><p>Al-Islam MD, Muslim Developers — builders of Al-Quran Al Ghani and websites for the Ummah.</p></details>
     </div>
   </div>
@@ -442,7 +447,7 @@
       <p>Halal jobs, Muslim businesses, and barakah.</p>
     </div>
     <nav aria-label="Footer">
-      <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/messages">Messages</a><a href="#/profile">Profile</a><a href="#/post-job">Post a Job</a>
+      <a href="#/home">Home</a><a href="#/jobs">Jobs</a><a href="#/companies">Companies</a><a href="#/directory">Directory</a><a href="#/events">Events &amp; Courses</a><a href="#/products">Products &amp; Deals</a><a href="#/messages">Messages</a><a href="#/profile" data-signed-in-only hidden>Profile</a><button class="footer-tour-btn" type="button" data-open-auth data-auth-only hidden>Sign in</button><button class="footer-tour-btn" type="button" data-open-auth="create" data-auth-only hidden>Create account</button><a href="#/post-job">Post a Job</a>
     </nav>
     <div>
       <p>Made by <a href="https://al-islam-md.netlify.app" target="_blank" rel="noopener noreferrer">Al-Islam MD</a></p>
@@ -610,6 +615,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="app.js?v=2026.12.12.13"></script>
+<script type="module" src="app.js?v=2026.12.12.14"></script>
 </body>
 </html>

@@ -81,6 +81,7 @@ const realDirectory = () => [
 ];
 let fb = null;              // Firebase modules + app/auth/db once loaded
 let currentUser = null;     // Firebase Auth user
+let authResolved = false;   // hide auth CTAs until Firebase tells us signed-in state (no Create-account flash)
 let profile = null;         // users/{uid} document
 let approvedJobs = [];
 let approvedCompanies = [];
@@ -334,7 +335,30 @@ function renderAccount() {
   if (mg) mg.hidden = Boolean(currentUser);
   if (ml) ml.hidden = !currentUser;
   const banner = $("#accountBanner");
-  $("#signInBtn").hidden = Boolean(currentUser);
+  // V14: once an account exists / user is signed in, never show
+  // Create account / Sign in prompts anywhere. Signed-in users get
+  // Profile / Messages / Post a Job instead.
+  const signedIn = Boolean(currentUser);
+  if (authResolved) {
+    $$("[data-auth-only]").forEach(el => { el.hidden = signedIn; });
+    $$("[data-signed-in-only]").forEach(el => { el.hidden = !signedIn; });
+  }
+  if (signedIn) closeAuth();
+  const heroCopy = $("#heroCopy");
+  if (heroCopy) heroCopy.textContent = signedIn
+    ? "Welcome back. Manage your profile, check your messages, post a job, or browse prayer-friendly work and Muslim businesses."
+    : "Find prayer-friendly work, discover Muslim companies, list your masjid, madrasah, school, shop, or service — all in one place. Accounts are instant. Business listings are reviewed before they go public.";
+  const postIntro = $("#postJobIntro");
+  if (postIntro) postIntro.textContent = signedIn
+    ? "Submit below. Business listings are reviewed before going public, so nothing appears publicly until an Al-Islam MD employee or admin approves it."
+    : "Sign in first, then submit. Business listings are reviewed before going public, so nothing appears publicly until an Al-Islam MD employee or admin approves it.";
+  const alertIntro = $("#alertIntro");
+  if (alertIntro) alertIntro.textContent = signedIn
+    ? "Save alerts to your account, or manage your existing alerts in your Profile. Email sending will be added after launch."
+    : "Sign in to save alerts to your account. Email sending will be added after launch.";
+  const alertEmail = $("#alertForm [name=email]");
+  if (alertEmail && signedIn && currentUser.email && !alertEmail.value) alertEmail.value = currentUser.email;
+  $("#signInBtn").hidden = !authResolved || signedIn;
   $("#signOutBtn").hidden = !currentUser;
   $("#reviewNav").hidden = !isStaff();
   const pn=$("#profileNav"); if(pn) pn.hidden = !currentUser;
@@ -384,6 +408,7 @@ function friendlyError(err) {
 
 async function initFirebase() {
   if (!configured) {
+    authResolved = true; renderAccount();
     $("#setupBanner").hidden = false;
     $$("#authModal .auth-panel button, #authModal .auth-panel input, #authModal .auth-panel select").forEach(el => { el.disabled = true; });
     setAuthMessage("Accounts are being set up. Firebase is not connected yet.");
@@ -399,6 +424,7 @@ async function initFirebase() {
   fb = { app, auth: authMod.getAuth(app), db: fsMod.getFirestore(app), authMod, fs: fsMod };
   await loadPublicData();
   authMod.onAuthStateChanged(fb.auth, async user => {
+    authResolved = true;
     currentUser = user;
     profile = null;
     if (user) {
@@ -508,6 +534,7 @@ async function loadMySubmissions() {
 
 /* ---------------- Auth UI ---------------- */
 function openAuth(tab = "regular") {
+  if (currentUser) { closeAuth(); return; } // already signed in: no sign-in/create prompts
   if (!$("#tourLayer").hidden) endTour();
   $("#authModal").hidden = false;
   switchAuthTab(tab);
@@ -526,6 +553,7 @@ function switchAuthTab(tab) {
 }
 
 async function finishSignIn(mode, extra = {}) {
+  authResolved = true;
   await ensureProfile(currentUser, extra);
   await loadProfile(currentUser.uid);
   if (mode === "employee" && !isStaff()) {
@@ -568,7 +596,7 @@ async function createAccount(form) {
   setAuthMessage("Creating your account…");
   try {
     const cred = await fb.authMod.createUserWithEmailAndPassword(fb.auth, fd.get("email"), fd.get("password"));
-    currentUser = cred.user;
+    authResolved = true; currentUser = cred.user;
     if (fd.get("name")) await fb.authMod.updateProfile(cred.user, { displayName: fd.get("name") }).catch(() => {});
     await ensureProfile(cred.user, { name: fd.get("name"), accountType: fd.get("accountType") });
     await fb.authMod.sendEmailVerification(cred.user).catch(() => {});
@@ -830,6 +858,7 @@ $$("#mainNav a").forEach(a => a.addEventListener("click", () => $("#mainNav").cl
 $("#signInBtn").addEventListener("click", () => openAuth("regular"));
 $("#heroSignInBtn")?.addEventListener("click", () => openAuth("create"));
 $("#signOutBtn").addEventListener("click", async () => {
+  authResolved = true;
   if (fb) await fb.authMod.signOut(fb.auth).catch(() => {});
   stopMessaging(); currentUser = null; profile = null; mySubmissions = []; myApplications=[]; myJobAlerts=[]; saved = new Set(); clearSavedStorage(); renderConversations();
   renderAccount(); renderMySubmissions(); renderJobs(); renderListing();
@@ -1190,7 +1219,7 @@ document.addEventListener("click", e => {
   if (vc) { openCompanyProfile(vc.dataset.viewCompany); return; }
   const conv = e.target.closest("[data-conversation]");
   if (conv) { openThread(conv.dataset.conversation); return; }
-  if (e.target.closest("[data-open-auth]")) openAuth("regular");
+  const oa=e.target.closest("[data-open-auth]"); if (oa) openAuth(oa.dataset.openAuth === "create" ? "create" : "regular");
 });
 $("#composeClose")?.addEventListener("click", closeCompose);
 $("#composeModal")?.addEventListener("click", e => { if (e.target.id === "composeModal") closeCompose(); });
@@ -1323,7 +1352,7 @@ const TOUR_STEPS = [
   { route: "products", selector: "#dealList", title: "Products & Deals", body: "Real offers from Al-Islam MD. Tap Message about website order to ask about a website inside RizqBoard." },
   { route: "messages", selector: "#messagesNav", mobileSelector: "#navToggle", title: "Messages inbox", body: "Message business owners about jobs, listings, and website orders. Replies stay inside RizqBoard — no email is sent." },
   { route: "post-job", selector: "#postJobForm", title: "Post a job or listing", body: "Submit a job, company, directory listing, or event. Business listings are reviewed by Al-Islam MD before they go public." },
-  { route: "home", selector: "#signInBtn", fallback: "#signOutBtn", mobileSelector: "#heroSignInBtn", title: "Accounts are instant", body: "Use Regular sign in or Create account — no approval needed. Employee sign in is only for approved Al-Islam MD employees and admins." },
+  { route: "home", authStep: true, selector: "#signInBtn", fallback: "#signOutBtn", mobileSelector: "#heroSignInBtn", title: "Accounts are instant", body: "Use Regular sign in or Create account — no approval needed. Employee sign in is only for approved Al-Islam MD employees and admins." },
   { route: "profile", selector: "#profileNav", fallback: "#signInBtn", mobileSelector: "#navToggle", title: "Your profile dashboard", body: "When signed in, open Profile to edit your headline, bio, skills, contact visibility, saved jobs, listings, applications, alerts, and account settings." },
   { route: "review", selector: "#reviewNav", staffOnly: true, title: "Review Queue", body: "Employees and admins approve or reject pending business listings here. Approved listings become public." },
   { route: "home", selector: "#madeByBadge", title: "Made By Al-Islam MD", body: "Hover or tap this small badge and it opens to say Made By Al-Islam MD. Jazakumullah khair for visiting RizqBoard!" }
@@ -1374,8 +1403,10 @@ function showTourStep(index, direction = 1) {
       const visibleIndex = visibleSteps.indexOf(step);
       $("#tourProgress").textContent = `Step ${visibleIndex + 1} of ${visibleSteps.length}`;
       $("#tourDots").innerHTML = visibleSteps.map((_, d) => `<span class="tour-dot${d <= visibleIndex ? " done" : ""}"></span>`).join("");
-      $("#tourTitle").textContent = step.title;
-      $("#tourBody").textContent = step.body;
+      $("#tourTitle").textContent = step.authStep && currentUser ? "You are signed in" : step.title;
+      $("#tourBody").textContent = step.authStep && currentUser
+        ? "Your account is ready. Use Profile to manage everything, Messages for your inbox, and Post a Job to list work. Sign out is in the top menu."
+        : step.body;
       $("#tourBack").disabled = i === 0;
       $("#tourNext").textContent = i === TOUR_STEPS.length - 1 ? "Finish" : "Next";
       $("#tourLayer").hidden = false;
@@ -1405,7 +1436,9 @@ function maybeFirstTour() {
 /* ---------------- Init ---------------- */
 renderJobs(); renderListing(); renderEvents();
 renderAccount(); updateStats(); showPage(); maybeFirstTour();
+setTimeout(() => { if (!authResolved) { authResolved = true; renderAccount(); } }, 5000);
 initFirebase().catch(err => {
+  authResolved = true; renderAccount();
   console.warn("RizqBoard Firebase init failed", err);
   $("#setupBanner").hidden = false;
   $("#setupBanner").innerHTML = "<strong>Accounts could not load.</strong> You can still browse RizqBoard.";
